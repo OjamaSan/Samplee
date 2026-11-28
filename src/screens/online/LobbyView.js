@@ -1,7 +1,8 @@
 // src/screens/online/LobbyView.js
 //
 // Salle d'attente : code de la partie, lien à partager, joueurs qui
-// arrivent en direct. Seul l'hôte peut lancer la partie.
+// arrivent en direct, réglages de la partie. Seul l'hôte peut modifier
+// les réglages et lancer la partie.
 
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -13,11 +14,26 @@ import { kickPlayer, MAX_PLAYERS, MIN_PLAYERS } from '../../online/roomApi';
 import { copyRoomLink, getRoomLink, shareRoom } from '../../online/share';
 import { theme } from '../../theme/theme';
 
-export function LobbyView({ code, uid, isHost, players, onStart, onLeave }) {
+/**
+ * - players : tous les inscrits (hôte compris)
+ * - competitors : ceux qui répondent (sans l'hôte s'il est maître du jeu)
+ * - settings : réglages de la partie (voir gameConfig)
+ */
+export function LobbyView({
+  code,
+  uid,
+  isHost,
+  players,
+  competitors,
+  settings,
+  onEditSettings,
+  onStart,
+  onLeave,
+}) {
   const [shareFeedback, setShareFeedback] = useState('');
 
   const connectedCount = players.filter((p) => p.isConnected).length;
-  const canStart = players.length >= MIN_PLAYERS;
+  const canStart = competitors.length >= MIN_PLAYERS;
   const link = getRoomLink(code);
 
   const handleShare = async () => {
@@ -89,7 +105,7 @@ export function LobbyView({ code, uid, isHost, players, onStart, onLeave }) {
         {/* Joueurs */}
         <View style={styles.card}>
           <Text style={[theme.typography.bodyMd, styles.cardTitle]}>
-            Players {players.length}/{MAX_PLAYERS}
+            Players {competitors.length}/{MAX_PLAYERS}
           </Text>
 
           {players.map((player, index) => (
@@ -112,6 +128,35 @@ export function LobbyView({ code, uid, isHost, players, onStart, onLeave }) {
               {index < players.length - 1 && <View style={styles.separator} />}
             </View>
           ))}
+        </View>
+
+        {/* Réglages (visibles par tous, modifiables par l'hôte) */}
+        <View style={[styles.card, styles.settingsCard]}>
+          <View style={styles.settingsTexts}>
+            <Text style={[theme.typography.bodyMd, styles.settingsTitle]}>
+              Settings
+            </Text>
+            <Text style={styles.settingsLine}>
+              {settings.timeLimit != null
+                ? `Time limit: ${settings.timeLimit} seconds per question`
+                : 'No time limit'}
+            </Text>
+            <Text style={styles.settingsLine}>
+              {settings.hostRole === 'gameMaster'
+                ? 'Host: game master (does not answer)'
+                : 'Host: plays too'}
+            </Text>
+          </View>
+          {isHost && (
+            <Button
+              variant="solid"
+              tone="rouge"
+              size="sm"
+              title="Edit"
+              onPress={onEditSettings}
+              style={styles.editButton}
+            />
+          )}
         </View>
 
         {/* Lancement */}
@@ -219,6 +264,25 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: theme.colors.rouge[700],
     marginBottom: 12,
+  },
+  settingsCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  settingsTexts: {
+    flex: 1,
+  },
+  settingsTitle: {
+    color: theme.colors.rouge[700],
+    marginBottom: 4,
+  },
+  settingsLine: {
+    ...theme.typography.bodySmCondensed,
+    color: theme.colors.rouge[900],
+  },
+  editButton: {
+    width: 90,
   },
   separator: {
     height: 2,

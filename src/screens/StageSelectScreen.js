@@ -18,6 +18,7 @@ import { theme } from '../theme/theme';
 import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { STAGES } from '../data/stages';
+import { useLayout } from '../lib/useLayout';
 import {
   STAGE_CARD_HEIGHT,
   STAGE_CARD_RADIUS,
@@ -40,12 +41,19 @@ const CARD_SHADOW = 7;
 // Part de la largeur du carrousel que peut occuper la carte centrale,
 // pour laisser dépasser les voisines sur les côtés.
 const CARD_MAX_WIDTH_RATIO = 0.8;
+// Grand écran : la carte peut grandir un peu si la hauteur le permet
+const CARD_MAX_SCALE_WIDE = 1.2;
+// Échelle des cartes à 2 crans du centre (voir CarouselCard)
+const FAR_CARD_SCALE = 0.65;
+// Largeur max des titre et boutons (le carrousel, lui, prend tout l'écran)
+const CONTROLS_MAX_WIDTH = 500;
 
 const wrapIndex = (index, count) => ((index % count) + count) % count;
 
 export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
   const count = STAGES.length;
   const [currentIndex, setCurrentIndex] = useState(0);
+  const { isWide } = useLayout();
 
   // Position du carrousel en "nombre de cartes" (non bornée : le carrousel
   // boucle). Elle suit le doigt pendant le swipe, puis se cale en douceur.
@@ -56,17 +64,24 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
   // place disponible (petits écrans, navigateur mobile avec ses barres).
   const fit = useSharedValue(1);
   const fitRef = useRef(1);
+  // Opacité des cartes à 2 crans du centre : visibles seulement si le
+  // carrousel est assez large pour les montrer en entier.
+  const farOpacity = useSharedValue(0);
 
   const handleCarouselLayout = (event) => {
     const { width, height } = event.nativeEvent.layout;
     if (!width || !height) return;
     const next = Math.min(
-      1,
+      isWide ? CARD_MAX_SCALE_WIDE : 1,
       height / (CARD_HEIGHT + CARD_SHADOW),
       (width * CARD_MAX_WIDTH_RATIO) / CARD_WIDTH
     );
     fitRef.current = next;
     fit.value = next;
+
+    const farCardEdge =
+      (2 * CARD_SPACING + (CARD_WIDTH * FAR_CARD_SCALE) / 2) * next;
+    farOpacity.value = count >= 5 && width / 2 >= farCardEdge ? 0.7 : 0;
   };
 
   const goTo = (target) => {
@@ -134,29 +149,39 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
     }
   };
 
+  const backButton = onBack && (
+    <View style={styles.backButtonWrapper}>
+      <Button
+        variant="light"
+        tone="rouge"
+        size="sm"
+        title="Back"
+        onPress={onBack}
+      />
+    </View>
+  );
+
   return (
-    <ScreenContainer style={styles.container}>
-      {/* Back optionnel */}
-      <View style={styles.headerRow}>
-        {onBack && (
-          <View style={styles.backButtonWrapper}>
-            <Button
-              variant="light"
-              tone="rouge"
-              size="sm"
-              title="Back"
-              onPress={onBack}
-            />
-          </View>
-        )}
-      </View>
+    <ScreenContainer style={styles.container} contentStyle={styles.content}>
+      {/* Back + titre : sur une ligne sur grand écran */}
+      {isWide ? (
+        <View style={[styles.controlsColumn, styles.headerRowWide]}>
+          <View style={styles.headerSide}>{backButton}</View>
+          <Text style={[theme.typography.headingLg, styles.title, styles.titleWide]}>
+            Select stage
+          </Text>
+          <View style={styles.headerSide} />
+        </View>
+      ) : (
+        <View style={styles.controlsColumn}>
+          <View style={styles.headerRow}>{backButton}</View>
+          <Text style={[theme.typography.headingLg, styles.title]}>
+            Select stage
+          </Text>
+        </View>
+      )}
 
-      {/* Titre */}
-      <Text style={[theme.typography.headingLg, styles.title]}>
-        Select stage
-      </Text>
-
-      {/* Carrousel des stages */}
+      {/* Carrousel des stages (toute la largeur de l'écran) */}
       <View style={styles.cardWrapper}>
         <View
           style={styles.swipeZone}
@@ -171,6 +196,7 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
               count={count}
               position={position}
               fit={fit}
+              farOpacity={farOpacity}
               onPress={() => handleCardPress(index)}
             />
           ))}
@@ -178,7 +204,7 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
       </View>
 
       {/* Boutons : ←  Play  → */}
-      <View style={styles.controlsRow}>
+      <View style={[styles.controlsColumn, styles.controlsRow]}>
         <View style={styles.arrowButtonWrapper}>
           <Button
             variant="solid"
@@ -222,7 +248,7 @@ export default StageSelectScreen;
  * courante : au centre en grand, les voisines plus petites, plus sombres
  * et derrière, les autres cachées.
  */
-function CarouselCard({ stage, index, count, position, fit, onPress }) {
+function CarouselCard({ stage, index, count, position, fit, farOpacity, onPress }) {
   const cardStyle = useAnimatedStyle(() => {
     // Écart (en cartes) le plus court, le carrousel bouclant
     let offset = (((index - position.value) % count) + count) % count;
@@ -231,13 +257,20 @@ function CarouselCard({ stage, index, count, position, fit, onPress }) {
 
     return {
       zIndex: Math.round(100 - distance * 10),
-      opacity: interpolate(distance, [0, 1, 1.6, 2], [1, 1, 0.6, 0], 'clamp'),
+      // À 2 crans : visible ou non selon la place (farOpacity) ; au-delà,
+      // la carte s'efface avant de "boucler" de l'autre côté.
+      opacity: interpolate(
+        distance,
+        [0, 1, 2, 2.5],
+        [1, 1, farOpacity.value, 0],
+        'clamp'
+      ),
       transform: [
         { translateX: offset * CARD_SPACING * fit.value },
         {
           scale:
             fit.value *
-            interpolate(distance, [0, 1, 2], [1, 0.8, 0.65], 'clamp'),
+            interpolate(distance, [0, 1, 2], [1, 0.8, FAR_CARD_SCALE], 'clamp'),
         },
       ],
     };
@@ -270,6 +303,28 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
     flex: 1,
     justifyContent: 'space-between',
+  },
+  // Le contenu prend toute la largeur (pour le carrousel) ; titre et
+  // boutons restent dans une colonne centrée (controlsColumn).
+  content: {
+    maxWidth: '100%',
+  },
+  controlsColumn: {
+    width: '100%',
+    maxWidth: CONTROLS_MAX_WIDTH,
+    alignSelf: 'center',
+  },
+  headerRowWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  headerSide: {
+    width: 120,
+  },
+  titleWide: {
+    flex: 1,
+    marginBottom: 0,
   },
   headerRow: {
     marginBottom: 16,

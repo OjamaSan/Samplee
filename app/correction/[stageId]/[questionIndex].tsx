@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import CorrectionQuestionScreen from '@/src/screens/CorrectionQuestionScreen';
 import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
 import { getQuestionResults } from '@/src/data/roundResultsStore';
+import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 
 type StageId = keyof typeof QUESTIONS_BY_STAGE;
 
@@ -52,7 +53,10 @@ export default function CorrectionRoute() {
   const handleNext = () => {
     if (!isLast) {
       router.replace({
-        pathname: '/correction/[stageId]/[questionIndex]',
+        // correction par question : on retourne jouer la question suivante
+        pathname: isPerQuestionCorrection()
+          ? '/round/[stageId]/[questionIndex]'
+          : '/correction/[stageId]/[questionIndex]',
         params: {
           stageId: rawStageId,
           questionIndex: String(index + 1),
@@ -72,6 +76,7 @@ export default function CorrectionRoute() {
       key={question.id}
       question={question}
       answersByPlayer={answersByPlayer}
+      nextLabel={isLast ? 'See scores' : 'Next question'}
       onNext={handleNext}
     />
   );

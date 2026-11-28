@@ -5,7 +5,7 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
+  ScrollView,
   Image,
 } from 'react-native';
 import { router } from 'expo-router';
@@ -14,6 +14,7 @@ import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { usePlayers } from '../context/PlayersContext';
 import { AVATARS } from '../data/avatars';
+import { useLayout } from '../lib/useLayout';
 
 const MIN_PLAYERS = 2;
 const MAX_PLAYERS = 6;
@@ -48,6 +49,7 @@ function pickAvatarForNewPlayer(existingPlayers) {
 
 export function PlayerSetupScreen({ onBack, onConfirm }) {
   const { players, setPlayers, nextPlayerIdRef } = usePlayers();
+  const { isWide } = useLayout();
 
   const canAddPlayer = players.length < MAX_PLAYERS;
   const canRemovePlayer = players.length > MIN_PLAYERS;
@@ -91,14 +93,22 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
 
   const handleConfirm = () => {
     if (!isFormValid) return;
-    router.push('/stage-select');
+    router.push('/game-settings');
   };
 
-  const renderPlayerItem = ({ item, index }) => {
+  const renderPlayerItem = (item, index) => {
     const avatarSource = getAvatarSource(item.avatarId);
 
     return (
-      <View style={styles.playerRow}>
+      <View
+        key={item.id}
+        style={[
+          styles.playerRow,
+          // Grand écran : deux joueurs par ligne, encadrés ;
+          // mobile : une liste avec séparateurs.
+          isWide ? styles.playerTile : index > 0 && styles.playerRowSeparated,
+        ]}
+      >
         <View style={styles.playerInfo}>
           {/* Avatar : image si dispo, sinon placeholder gris */}
           {avatarSource ? (
@@ -110,7 +120,9 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
             <View style={styles.avatarPlaceholder} />
           )}
 
-          <Text style={styles.playerName}>{item.name}</Text>
+          <Text style={styles.playerName} numberOfLines={1}>
+            {item.name}
+          </Text>
         </View>
 
         <View style={styles.playerActions}>
@@ -140,37 +152,60 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
     );
   };
 
+  const backButton = (
+    <View style={styles.backButtonWrapper}>
+      <Button
+        variant="light"
+        tone="rouge"
+        size="sm"
+        title="Back"
+        onPress={onBack}
+      />
+    </View>
+  );
+
+  const title = (
+    <Text
+      style={[
+        isWide ? theme.typography.headingLg : theme.typography.headingMd,
+        styles.title,
+        isWide && styles.titleWide,
+      ]}
+    >
+      Select the number of players/teams
+    </Text>
+  );
+
   return (
-    <ScreenContainer style={styles.container}>
-      {/* 1. Back = petit bouton rouge light */}
-      <View style={styles.headerRow}>
-        <View style={styles.backButtonWrapper}>
-          <Button
-            variant="light"
-            tone="rouge"
-            size="sm"
-            title="Back"
-            onPress={onBack}
-          />
+    <ScreenContainer
+      wide
+      style={styles.container}
+      contentStyle={isWide && styles.contentWide}
+    >
+      {/* Back + titre : sur une ligne sur grand écran */}
+      {isWide ? (
+        <View style={styles.headerRowWide}>
+          {backButton}
+          {title}
         </View>
-      </View>
+      ) : (
+        <>
+          <View style={styles.headerRow}>{backButton}</View>
+          {title}
+        </>
+      )}
 
-      {/* 2. Titre Heading L */}
-      <Text style={[theme.typography.headingLg, styles.title]}>
-        Select the number of players/teams
-      </Text>
+      {/* Liste des joueurs dans un card rouge 100 */}
+      <View style={[styles.card, !isWide && styles.cardFill]}>
+        <ScrollView
+          style={!isWide && styles.listScroll}
+          contentContainerStyle={isWide ? styles.grid : null}
+          showsVerticalScrollIndicator={false}
+        >
+          {players.map(renderPlayerItem)}
+        </ScrollView>
 
-      {/* 3. Bloc liste joueurs dans un card rouge 100 */}
-      <View style={styles.card}>
-        <FlatList
-          data={players}
-          keyExtractor={(item) => item.id}
-          renderItem={renderPlayerItem}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          contentContainerStyle={styles.listContent}
-        />
-
-        {/* 5. Bouton Add player/team bleu solid, dans le bloc */}
+        {/* Bouton Add player/team bleu solid, dans le bloc */}
         <View style={styles.addButtonRow}>
           <Button
             title="Add player/team"
@@ -187,10 +222,10 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         </View>
       </View>
 
-      {/* 6. Gros bouton Start game vert solid */}
-      <View style={styles.footer}>
+      {/* Gros bouton Start game vert solid */}
+      <View style={[styles.footer, isWide && styles.footerWide]}>
         <Button
-          title="Start game"
+          title="Continue"
           variant="solid"
           tone="green"
           size="lg"
@@ -205,12 +240,24 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
 const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.colors.rouge[500],
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 20,
+  },
+  // Grand écran : bloc centré verticalement, moins large que les écrans
+  // de jeu (la grille de joueurs n'a pas besoin de plus)
+  contentWide: {
+    maxWidth: 860,
+    justifyContent: 'center',
   },
   headerRow: {
-    marginBottom: 16,
+    marginBottom: 12,
+  },
+  headerRowWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 24,
+    marginBottom: 24,
   },
   backButtonWrapper: {
     width: 120,
@@ -218,41 +265,68 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.rouge[100],
-    marginBottom: 24,
+    marginBottom: 16,
+  },
+  titleWide: {
+    flex: 1,
+    marginBottom: 0,
   },
   card: {
-    flex: 1,
     backgroundColor: theme.colors.rouge[100],
     borderRadius: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
     width: '100%',
-    maxWidth: 500,
     alignSelf: 'center',
   },
-  listContent: {
-    paddingBottom: 16,
+  cardFill: {
+    flex: 1,
+  },
+  listScroll: {
+    flex: 1,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
   },
   playerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  playerRowSeparated: {
+    borderTopWidth: 2,
+    borderTopColor: theme.colors.rouge[700],
+    marginTop: 8,
+    paddingTop: 8,
+  },
+  // Deux par ligne (l'écart entre colonnes est déduit)
+  playerTile: {
+    width: '48%',
+    flexGrow: 1,
+    borderWidth: 2,
+    borderColor: theme.colors.rouge[300],
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
   playerInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   avatarPlaceholder: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: 12,
     backgroundColor: theme.colors.gray[200],
     marginRight: 12,
   },
   avatarImage: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: 12,
     marginRight: 12,
     resizeMode: 'cover',
@@ -260,6 +334,7 @@ const styles = StyleSheet.create({
   playerName: {
     ...theme.typography.bodyMd,
     color: theme.colors.rouge[700],
+    flexShrink: 1,
   },
   playerActions: {
     flexDirection: 'row',
@@ -272,11 +347,6 @@ const styles = StyleSheet.create({
   iconText: {
     ...theme.typography.headingSm,
     color: theme.colors.rouge[100],
-  },
-  separator: {
-    height: 2,
-    backgroundColor: theme.colors.rouge[700],
-    marginVertical: 12,
   },
   addButtonRow: {
     marginTop: 16,
@@ -292,6 +362,11 @@ const styles = StyleSheet.create({
     color: theme.colors.rouge[700],
   },
   footer: {
-    marginTop: 24,
+    marginTop: 20,
+  },
+  footerWide: {
+    width: 360,
+    alignSelf: 'center',
+    marginTop: 28,
   },
 });

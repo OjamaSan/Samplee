@@ -8,7 +8,13 @@ import {
   Image,
   TextInput,
 } from 'react-native';
+import { AnswerStatusBadge } from '@/src/components/AnswerStatusBadge';
+import { QuestionPrompt } from '@/src/components/QuestionPrompt';
+import { useCountdown } from '@/src/lib/useCountdown';
 import { ScreenContainer } from '@/src/components/ScreenContainer';
+import { TrackHeader } from '@/src/components/TrackHeader';
+import { Spacer, TwoColumns } from '@/src/components/TwoColumns';
+import { useLayout } from '@/src/lib/useLayout';
 import { Button } from '@/src/components/Button';
 import { SamplePlayButton } from '@/src/components/SamplePlayButton';
 import { usePlaybackProgress, useSamplePlayer } from '@/src/lib/samplePlayback';
@@ -35,8 +41,16 @@ function getAvatarSource(avatarId) {
  *   }
  * - onNext: ({ questionId, answersByPlayer }) => void
  */
-export function SampleQuestionScreen({ question, onNext }) {
-  const { players } = usePlayers();
+export function SampleQuestionScreen({
+  question,
+  onNext,
+  nextLabel = 'Next question',
+}) {
+  const { players, settings } = usePlayers();
+  const { isWide } = useLayout();
+  const timeLimit = settings?.timeLimit ?? null;
+  // Un seul joueur : sa saisie est ouverte d'office
+  const isSolo = players.length === 1;
 
   // ------- THEME DU STAGE -------
   const stageTheme = getStageTheme(question.stageId);
@@ -80,15 +94,56 @@ export function SampleQuestionScreen({ question, onNext }) {
       };
     });
     setAnswersByPlayer(initial);
-    setActivePlayerId(null);
+    setDraft({ artist: '', song: '' });
+    setActivePlayerId(players.length === 1 ? players[0].id : null);
   }, [question?.id, players]);
+
+  // ------- LIMITE DE TEMPS : démarre à la première lecture -------
+  const [timerStartedAt, setTimerStartedAt] = useState(null);
+  useEffect(() => {
+    if (timeLimit != null && sample.isPlaying && timerStartedAt == null) {
+      setTimerStartedAt(Date.now());
+    }
+  }, [timeLimit, sample.isPlaying, timerStartedAt]);
+  const countdown = useCountdown(
+    timerStartedAt != null ? timerStartedAt + timeLimit * 1000 : null
+  );
+  const timeUp = countdown.isOver;
+
+  // Temps écoulé : ce qui est en cours de saisie est gardé, les joueurs
+  // qui n'ont pas répondu n'ont pas de réponse, et on ne peut plus rien changer.
+  useEffect(() => {
+    if (!timeUp) return;
+    const typedArtist = draft.artist.trim();
+    const typedSong = draft.song.trim();
+    setAnswersByPlayer((prev) => {
+      const next = { ...prev };
+      players.forEach((p) => {
+        if (!next[p.id]?.hasSubmitted) {
+          next[p.id] = { artist: '', song: '', hasSubmitted: true };
+        }
+      });
+      if (activePlayerId && (typedArtist || typedSong)) {
+        next[activePlayerId] = {
+          artist: typedArtist,
+          song: typedSong,
+          hasSubmitted: true,
+        };
+      }
+      return next;
+    });
+    setActivePlayerId(null);
+    // On ne réagit qu'au passage à zéro
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeUp]);
 
   const allAnswered = useMemo(
     () =>
+      timeUp ||
       players.every(
         (p) => answersByPlayer[p.id] && answersByPlayer[p.id].hasSubmitted
       ),
-    [players, answersByPlayer]
+    [timeUp, players, answersByPlayer]
   );
 
   const commitAnswer = (playerId, artist, song) => {
@@ -144,15 +199,27 @@ export function SampleQuestionScreen({ question, onNext }) {
                   ) : (
                     <View style={styles.avatarPlaceholder} />
                   )}
-                  <Text
-                    style={[
-                      styles.playerName,
-                      { color: stageTheme.cardText },
-                    ]}
-                  >
-                    {player.name}
-                  </Text>
+                  <View style={styles.playerTexts}>
+                    <Text
+                      style={[
+                        styles.playerName,
+                        { color: stageTheme.cardText },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {player.name}
+                    </Text>
+                    {hasAnswer && (
+                      <Text style={styles.answeredText}>Answered</Text>
+                    )}
+                  </View>
                 </View>
+
+                <AnswerStatusBadge
+                  status={hasAnswer ? 'answered' : 'waiting'}
+                  palette={stageTheme.palette}
+                  style={styles.statusBadge}
+                />
 
                 <View style={styles.playerAction}>
                   <Button
@@ -161,6 +228,7 @@ export function SampleQuestionScreen({ question, onNext }) {
                     size="sm"
                     title={hasAnswer ? 'Change' : 'Answer'}
                     onPress={() => openPlayerInput(player.id)}
+                    disabled={timeUp}
                   />
                 </View>
               </View>
@@ -229,7 +297,8 @@ export function SampleQuestionScreen({ question, onNext }) {
             value={draft.artist}
             onChangeText={(text) => updateField('artist', text)}
             // on masque le texte s'il a déjà soumis une réponse
-            secureTextEntry={answerState?.hasSubmitted}
+            // (sauf en solo : personne d'autre ne regarde l'écran)
+            secureTextEntry={!isSolo && answerState?.hasSubmitted}
           />
           <TextInput
             style={[
@@ -244,7 +313,7 @@ export function SampleQuestionScreen({ question, onNext }) {
             placeholderTextColor={stageTheme.palette[700]}
             value={draft.song}
             onChangeText={(text) => updateField('song', text)}
-            secureTextEntry={answerState?.hasSubmitted}
+            secureTextEntry={!isSolo && answerState?.hasSubmitted}
           />
         </View>
 
@@ -262,7 +331,7 @@ export function SampleQuestionScreen({ question, onNext }) {
             tone={tone}
             size="sm"
             title="I don't know"
-            style={styles.inputFooterButton}
+            style={[styles.inputFooterButton, styles.inputFooterButtonWide]}
             onPress={() => handleSkipAnswer(player.id)}
           />
           <Button
@@ -283,70 +352,54 @@ export function SampleQuestionScreen({ question, onNext }) {
 
   return (
     <ScreenContainer
-      style={[
-        styles.container,
-        { backgroundColor: stageTheme.background },
-      ]}
+      scroll
+      wide
+      style={{ backgroundColor: stageTheme.background }}
+      contentStyle={[styles.content, isWide && styles.contentWide]}
+      keyboardShouldPersistTaps="handled"
     >
-      {/* Titre du sample original */}
-      <Text
-        style={[
-          theme.typography.headingSm,
-          styles.sampleTitle,
-          { color: stageTheme.primaryText },
-        ]}
-      >
-        {question.title}
-      </Text>
+      <TwoColumns
+        left={
+          <TrackHeader
+            title={question.title}
+            coverSource={question.coverSource}
+            color={stageTheme.primaryText}
+            label="Original sample"
+          >
+            <SamplePlayButton
+              tone={tone}
+              label="Play sample"
+              isPlaying={sample.isPlaying}
+              progress={sampleProgress}
+              onPlay={sample.play}
+              onStop={sample.stop}
+            />
+          </TrackHeader>
+        }
+        right={
+          <>
+            <QuestionPrompt
+              stageTheme={stageTheme}
+              timeLimit={timeLimit}
+              countdown={countdown}
+            />
 
-      {/* Cover */}
-      <View style={styles.coverWrapper}>
-        {question.coverSource && (
-          <Image
-            source={question.coverSource}
-            style={styles.coverImage}
-            resizeMode="cover"
-          />
-        )}
-      </View>
+            {/* Bloc joueurs OU bloc input joueur */}
+            {isInInputMode ? renderPlayerInput() : renderPlayersList()}
 
-      {/* Bouton Play sample */}
-      <View style={styles.playButtonWrapper}>
-        <SamplePlayButton
-          tone={tone}
-          label="Play sample"
-          isPlaying={sample.isPlaying}
-          progress={sampleProgress}
-          onPlay={sample.play}
-          onStop={sample.stop}
-        />
-      </View>
+            <Spacer />
 
-      {/* Question */}
-      <Text
-        style={[
-          theme.typography.headingSm,
-          styles.questionText,
-          { color: stageTheme.primaryText },
-        ]}
-      >
-        What song uses this sample ?
-      </Text>
-
-      {/* Bloc joueurs OU bloc input joueur */}
-      {isInInputMode ? renderPlayerInput() : renderPlayersList()}
-
-      {/* Bouton Next question */}
-      <View style={styles.footer}>
-        <Button
-          variant="light"
-          tone={tone}
-          size="lg"
-          title="Next question"
-          onPress={handleNextQuestion}
-          disabled={!allAnswered}
-        />
-      </View>
+            <Button
+              variant="light"
+              tone={tone}
+              size="lg"
+              title={nextLabel}
+              onPress={handleNextQuestion}
+              disabled={!allAnswered}
+            />
+          </>
+        }
+      />
     </ScreenContainer>
   );
 }
@@ -354,38 +407,21 @@ export function SampleQuestionScreen({ question, onNext }) {
 export default SampleQuestionScreen;
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-    flex: 1,
-    justifyContent: 'space-between',
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
   },
-  sampleTitle: {
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  coverWrapper: {
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  coverImage: {
-    width: 200,
-    height: 200,
-    borderRadius: 12,
-  },
-  playButtonWrapper: {
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-    questionText: {
-    textAlign: 'center',
-    marginBottom: 16,
+  // Grand écran : le contenu est centré verticalement
+  contentWide: {
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 32,
   },
   playersCard: {
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingVertical: 12,
   },
   playerRow: {
     flexDirection: 'row',
@@ -396,56 +432,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   avatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     backgroundColor: theme.colors.gray[200],
     marginRight: 12,
   },
   avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     marginRight: 12,
     resizeMode: 'cover',
   },
+  playerTexts: {
+    flex: 1,
+    minWidth: 0,
+  },
   playerName: {
     ...theme.typography.bodyMd,
+    flexShrink: 1,
+  },
+  statusBadge: {
+    marginLeft: 8,
+  },
+  answeredText: {
+    ...theme.typography.bodySmCondensed,
+    color: theme.colors.green[700],
   },
   playerAction: {
     marginLeft: 12,
-    width: 90,
+    width: 100,
   },
   playerSeparator: {
     height: 2,
-    marginVertical: 12,
+    marginVertical: 8,
   },
   inputHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   inputFields: {
-    gap: 12,
-    marginBottom: 16,
+    gap: 10,
+    marginBottom: 12,
   },
   textInput: {
     height: 44,
     borderRadius: 12,
     borderWidth: 2,
     paddingHorizontal: 12,
+    minWidth: 0,
     ...theme.typography.bodyMd,
   },
+  // Les boutons se partagent la ligne ; sur écran très étroit,
+  // le dernier passe à la ligne plutôt que de tronquer son texte.
   inputFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
+  // Largeur de base ≈ largeur du libellé (le texte du Button ne la donne pas)
   inputFooterButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 100,
   },
-  footer: {
-    marginTop: 24,
+  inputFooterButtonWide: {
+    flexBasis: 150,
   },
 });

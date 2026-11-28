@@ -9,8 +9,9 @@ import { PlayerSetupScreen } from '../../src/screens/PlayerSetupScreen';
 
 export default function PlayerSetupRoute() {
   const handleBack = () => {
-    // On force le retour à la Home
-    router.replace('/(tabs)');
+    // Retour au choix du type de partie (la pile peut contenir plusieurs
+    // player-setup après une modification de joueur)
+    router.dismissTo('/game-type');
   };
 
   const handlePlayersConfirmed = (playerNames: string[]) => {

@@ -138,16 +138,110 @@ function isArtistCorrect(userArtist, correctArtist) {
 }
 
 /* =========================
+   COMPARAISON MOT À MOT (TITRES)
+========================= */
+
+// Petits mots qu'on peut oublier sans que la réponse devienne fausse
+// ("Somebody I Used To Know" pour "Somebody That I Used To Know").
+const FILLER_WORDS = new Set([
+  'a', 'an', 'the', 'that', 'of', 'and', 'to', 'in', 'on', 'at', 'for',
+  'le', 'la', 'les', 'l', 'de', 'du', 'des', 'un', 'une',
+]);
+
+function words(str) {
+  return normalize(str).split(' ').filter(Boolean);
+}
+
+// Mot à mot, avec la même tolérance aux fautes de frappe que pour une
+// réponse entière (les mots courts doivent être exacts).
+function isWordMatch(given, expected) {
+  return levenshtein(given, expected) <= allowedTypos(expected.length);
+}
+
+// Mots en trop acceptés, selon la longueur du titre officiel :
+// un titre d'un mot doit être donné seul ("Toxic", pas "Toxic baby"),
+// sinon 1 mot en trop jusqu'à 3 mots, 2 à partir de 4.
+function maxExtraWords(officialCount) {
+  if (officialCount <= 1) return 0;
+  if (officialCount <= 3) return 1;
+  return 2;
+}
+
+// Petits mots oubliés acceptés : aucun sur un titre très court,
+// 1 jusqu'à 5 mots, 2 au-delà.
+function maxMissingFillers(officialCount) {
+  if (officialCount <= 2) return 0;
+  if (officialCount <= 5) return 1;
+  return 2;
+}
+
+/**
+ * Vrai si les mots du joueur correspondent à ceux du titre officiel, dans
+ * l'ordre, à quelques écarts près :
+ *  - tous les mots importants du titre sont présents ;
+ *  - seuls des petits mots (FILLER_WORDS) peuvent manquer, en nombre limité ;
+ *  - quelques mots en trop sont tolérés, mais pas plus (on ne peut pas
+ *    écrire une phrase entière qui contiendrait le titre).
+ * Ex. pour "Not Like Us" : "They not like us" ✅, "Not like them" ❌.
+ */
+function isCloseWordSequence(given, expected) {
+  const g = words(given);
+  const e = words(expected);
+  if (!g.length || !e.length) return false;
+
+  const maxMissing = maxMissingFillers(e.length);
+  const maxExtra = maxExtraWords(e.length);
+
+  // best[i][j][m] = moins de mots en trop pour aligner les i premiers mots
+  // officiels sur les j premiers mots du joueur, avec m petits mots oubliés
+  const best = Array.from({ length: e.length + 1 }, () =>
+    Array.from({ length: g.length + 1 }, () => new Array(maxMissing + 1).fill(Infinity))
+  );
+  best[0][0][0] = 0;
+
+  const relax = (i, j, m, value) => {
+    if (value < best[i][j][m]) best[i][j][m] = value;
+  };
+
+  for (let i = 0; i <= e.length; i++) {
+    for (let j = 0; j <= g.length; j++) {
+      for (let m = 0; m <= maxMissing; m++) {
+        const extra = best[i][j][m];
+        if (extra === Infinity) continue;
+        // le mot du joueur correspond au mot officiel
+        if (i < e.length && j < g.length && isWordMatch(g[j], e[i])) {
+          relax(i + 1, j + 1, m, extra);
+        }
+        // mot en trop chez le joueur
+        if (j < g.length && extra < maxExtra) {
+          relax(i, j + 1, m, extra + 1);
+        }
+        // petit mot oublié par le joueur
+        if (i < e.length && m < maxMissing && FILLER_WORDS.has(e[i])) {
+          relax(i + 1, j, m + 1, extra);
+        }
+      }
+    }
+  }
+
+  return best[e.length][g.length].some((extra) => extra <= maxExtra);
+}
+
+/* =========================
    SONG CHECK
 ========================= */
+
+function isSongVariantCorrect(userSong, title) {
+  return isCloseMatch(userSong, title) || isCloseWordSequence(userSong, title);
+}
 
 // Un titre officiel avec une partie entre parenthèses, comme
 // "Lady (Hear Me Tonight)", est accepté sous sa forme courte ("Lady") comme
 // sous sa forme complète, avec ou sans parenthèses ("Lady Hear Me Tonight").
 function isSongCorrect(userSong, correctSong) {
-  if (isCloseMatch(userSong, correctSong)) return true;
+  if (isSongVariantCorrect(userSong, correctSong)) return true;
   const fullTitle = (correctSong || '').replace(/[()]/g, ' ');
-  return fullTitle !== correctSong && isCloseMatch(userSong, fullTitle);
+  return fullTitle !== correctSong && isSongVariantCorrect(userSong, fullTitle);
 }
 
 /* =========================

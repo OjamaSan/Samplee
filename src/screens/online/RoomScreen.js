@@ -24,9 +24,11 @@ import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
 import {
   computeScores,
   endGame,
+  getCompetitors,
   getCorrectionQuestion,
   getCurrentQuestion,
   getPlayerList,
+  getRoomSettings,
   getStageQuestions,
   joinRoom,
   leaveRoom,
@@ -36,11 +38,13 @@ import {
   setPhase,
   startCorrection,
   startStage,
+  updateSettings,
   usePresence,
   useRoom,
 } from '../../online/roomApi';
 import { theme } from '../../theme/theme';
 import GameEndScreen from '../GameEndScreen';
+import { GameSettingsScreen } from '../GameSettingsScreen';
 import StageEndScreen from '../StageEndScreen';
 import StageScoreScreen from '../StageScoreScreen';
 import StageSelectScreen from '../StageSelectScreen';
@@ -57,6 +61,14 @@ export function RoomScreen({ code, onExit }) {
   useKeepScreenOn(isMember);
 
   const players = useMemo(() => getPlayerList(room), [room]);
+  // Ceux qui répondent et sont classés (sans l'hôte s'il est maître du jeu)
+  const competitors = useMemo(() => getCompetitors(room, players), [room, players]);
+  const settings = getRoomSettings(room);
+
+  // Réglages ouverts par l'hôte depuis la salle d'attente
+  const [editingSettings, setEditingSettings] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
 
   // Quitter une partie en cours (avec confirmation)
   const [confirmQuit, setConfirmQuit] = useState(false);
@@ -101,7 +113,7 @@ export function RoomScreen({ code, onExit }) {
         />
       );
     }
-    if (players.length >= MAX_PLAYERS) {
+    if (competitors.length >= MAX_PLAYERS) {
       return (
         <MessageView
           title="Game full"
@@ -131,15 +143,47 @@ export function RoomScreen({ code, onExit }) {
     onExit?.();
   };
 
+  const handleSaveSettings = async (next) => {
+    setSavingSettings(true);
+    setSettingsError('');
+    try {
+      await updateSettings(code, next);
+      setEditingSettings(false);
+    } catch {
+      setSettingsError('Could not save the settings, please try again.');
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   const renderPhase = () => {
   switch (room.phase) {
     case 'lobby':
+      if (isHost && editingSettings) {
+        return (
+          <GameSettingsScreen
+            settings={settings}
+            showHostRole
+            confirmLabel="Save settings"
+            onConfirm={handleSaveSettings}
+            onBack={() => {
+              setSettingsError('');
+              setEditingSettings(false);
+            }}
+            busy={savingSettings}
+            error={settingsError}
+          />
+        );
+      }
       return (
         <LobbyView
           code={code}
           uid={uid}
           isHost={isHost}
           players={players}
+          competitors={competitors}
+          settings={settings}
+          onEditSettings={() => setEditingSettings(true)}
           onStart={() => setPhase(code, 'stageSelect')}
           onLeave={handleLeave}
         />
@@ -176,7 +220,8 @@ export function RoomScreen({ code, onExit }) {
           room={room}
           uid={uid}
           isHost={isHost}
-          players={players}
+          players={competitors}
+          timeLimit={settings.timeLimit}
           question={question}
         />
       );
@@ -203,7 +248,7 @@ export function RoomScreen({ code, onExit }) {
           room={room}
           uid={uid}
           isHost={isHost}
-          players={players}
+          players={competitors}
           question={question}
         />
       );
@@ -213,8 +258,8 @@ export function RoomScreen({ code, onExit }) {
       return (
         <StageScoreScreen
           stageId={room.stageId}
-          players={players}
-          scores={computeScores(room, players, room.stageId)}
+          players={competitors}
+          scores={computeScores(room, competitors, room.stageId)}
           onNextStage={isHost ? () => setPhase(code, 'stageSelect') : undefined}
           onEndGame={isHost ? () => setPhase(code, 'gameEnd') : undefined}
         />
@@ -223,8 +268,8 @@ export function RoomScreen({ code, onExit }) {
     case 'gameEnd':
       return (
         <GameEndScreen
-          players={players}
-          scores={computeScores(room, players)}
+          players={competitors}
+          scores={computeScores(room, competitors)}
           onPlayAgain={isHost ? () => playAgain(code) : undefined}
           onBackToMenu={handleLeave}
         />

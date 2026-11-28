@@ -50,6 +50,11 @@ export function getWinnersTitle(winners, what) {
   return `It's a ${winners.length}-way tie !`;
 }
 
+/** Titre de fin en solo : "You scored 7 points !" */
+export function formatSoloScore(total) {
+  return `You scored ${total} point${total === 1 ? '' : 's'} !`;
+}
+
 /**
  * Joueurs sur le podium, dans l'ordre d'affichage (gauche → droite) :
  *  - rangs 1 à 3, au plus MAX_PODIUM_SLOTS places ; un groupe d'ex aequo

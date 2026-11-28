@@ -1,0 +1,40 @@
+// app/game-settings.tsx
+//
+// Réglages d'une partie locale (solo ou One device), avant le choix du stage.
+
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import GameSettingsScreen from '@/src/screens/GameSettingsScreen';
+import { usePlayers } from '@/src/context/PlayersContext';
+
+const GameSettingsScreenAny = GameSettingsScreen as any;
+
+export default function GameSettingsRoute() {
+  const { settings, setSettings } = usePlayers() as any;
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <GameSettingsScreenAny
+        settings={settings}
+        confirmLabel="Choose a stage"
+        onBack={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace('/game-type');
+        }}
+        onConfirm={(next: any) => {
+          setSettings(next);
+          router.push('/stage-select');
+        }}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#F3576C',
+  },
+});

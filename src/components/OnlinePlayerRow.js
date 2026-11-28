@@ -17,21 +17,28 @@ export function OnlinePlayerRow({
   isMe = false,
   textColor = theme.colors.rouge[700],
   right = null,
+  avatarSize = 48,
 }) {
   const avatarSource = getAvatarSource(player.avatarId);
   const tags = [
-    player.isHost && 'host',
+    player.isHost && (player.isGameMaster ? 'game master' : 'host'),
     isMe && 'you',
     !player.isConnected && 'offline',
   ].filter(Boolean);
+  const sizeStyle = {
+    width: avatarSize,
+    height: avatarSize,
+    borderRadius: Math.round(avatarSize / 4),
+    marginRight: avatarSize < 44 ? 8 : 12,
+  };
 
   return (
     <View style={[styles.row, !player.isConnected && styles.offline]}>
       <View style={styles.info}>
         {avatarSource ? (
-          <Image source={avatarSource} style={styles.avatar} />
+          <Image source={avatarSource} style={[styles.avatar, sizeStyle]} />
         ) : (
-          <View style={[styles.avatar, styles.avatarPlaceholder]} />
+          <View style={[styles.avatar, sizeStyle, styles.avatarPlaceholder]} />
         )}
         <View style={styles.texts}>
           <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
@@ -62,6 +69,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   avatar: {
     width: 48,
