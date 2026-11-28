@@ -2,9 +2,12 @@
 
 import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useLayout } from '../lib/useLayout';
 
 /**
  * Fond plein écran + zone de contenu centrée (500 px max).
+ *  - wide : la zone de contenu s'élargit sur grand écran (deux colonnes,
+ *    voir TwoColumns) au lieu de rester à 500 px.
  *  - scroll : toute la largeur de l'écran défile (marges comprises, utile
  *    sur desktop), le contenu restant centré. Les autres props sont
  *    transmises au ScrollView (ex. keyboardShouldPersistTaps).
@@ -16,8 +19,12 @@ export function ScreenContainer({
   contentStyle,
   scroll = false,
   scrollRef,
+  wide = false,
   ...scrollProps
 }) {
+  const { contentMaxWidth } = useLayout();
+  const widthStyle = wide ? { maxWidth: contentMaxWidth } : null;
+
   if (scroll) {
     return (
       <ScrollView
@@ -27,14 +34,14 @@ export function ScreenContainer({
         showsVerticalScrollIndicator={false}
         {...scrollProps}
       >
-        <View style={[styles.scrollInner, contentStyle]}>{children}</View>
+        <View style={[styles.scrollInner, widthStyle, contentStyle]}>{children}</View>
       </ScrollView>
     );
   }
 
   return (
     <View style={[styles.outer, style]}>
-      <View style={[styles.inner, contentStyle]}>{children}</View>
+      <View style={[styles.inner, widthStyle, contentStyle]}>{children}</View>
     </View>
   );
 }

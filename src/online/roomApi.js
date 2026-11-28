@@ -21,6 +21,13 @@
 //                   duration } tant que l'hôte joue un extrait, pour que
 //                   tous les écrans affichent la progression. Effacé à
 //                   l'arrêt et à chaque changement d'étape.
+//   settings       : { timeLimit?, hostRole } réglages choisis par l'hôte
+//                   (voir gameConfig). hostRole 'gameMaster' : l'hôte anime
+//                   sans répondre ni figurer au classement.
+//   timer          : { questionId, startedAt } compte à rebours de la question
+//                   en cours (si limite de temps), lancé par l'hôte à la
+//                   première lecture de l'extrait. Effacé à chaque
+//                   changement d'étape.
 
 import { useEffect, useState } from 'react';
 import {
@@ -33,6 +40,7 @@ import {
   set,
   update,
 } from 'firebase/database';
+import { isPerQuestionCorrection, normalizeSettings } from '../config/gameConfig';
 import { QUESTIONS_BY_STAGE } from '../data/questions';
 import { computeScoreForPlayer } from '../lib/checkAnswer';
 import { db, ensureSignedIn } from './firebase';
@@ -87,11 +95,30 @@ export function sanitizeName(raw) {
 
 const roomRef = (code) => ref(db, `rooms/${code}`);
 
+/** Réglages de la partie, complets (valeurs par défaut si absents). */
+export function getRoomSettings(room) {
+  return normalizeSettings(room?.settings);
+}
+
+/** L'hôte anime la partie sans y jouer ? */
+export function isHostGameMaster(room) {
+  return getRoomSettings(room).hostRole === 'gameMaster';
+}
+
+/** Réglages tels qu'enregistrés dans Firebase (pas de null). */
+function settingsForDb(settings) {
+  const normalized = normalizeSettings(settings);
+  return {
+    hostRole: normalized.hostRole,
+    ...(normalized.timeLimit != null && { timeLimit: normalized.timeLimit }),
+  };
+}
+
 /**
  * Crée une nouvelle partie et y inscrit l'hôte comme premier joueur.
  * Retourne le code de la partie.
  */
-export async function createRoom(profile) {
+export async function createRoom(profile, settings) {
   const uid = await ensureSignedIn();
 
   // On tire des codes jusqu'à en trouver un libre (collision très rare)
@@ -104,6 +131,7 @@ export async function createRoom(profile) {
       hostUid: uid,
       createdAt: serverTimestamp(),
       phase: 'lobby',
+      settings: settingsForDb(settings),
       players: {
         [uid]: {
           name: sanitizeName(profile.name),
@@ -117,6 +145,11 @@ export async function createRoom(profile) {
   }
 
   throw new Error('Could not create a game, please try again.');
+}
+
+/** L'hôte modifie les réglages (depuis la salle d'attente). */
+export async function updateSettings(code, settings) {
+  await set(ref(db, `rooms/${code}/settings`), settingsForDb(settings));
 }
 
 /**
@@ -140,7 +173,7 @@ export async function joinRoom(code, profile) {
     if (room.phase !== 'lobby') {
       throw new Error('This game has already started.');
     }
-    if (Object.keys(players).length >= MAX_PLAYERS) {
+    if (countCompetitors(room, players) >= MAX_PLAYERS) {
       throw new Error('This game is full.');
     }
   }
@@ -185,7 +218,29 @@ export async function kickPlayer(code, playerUid) {
 
 /** L'hôte fait passer la partie à l'étape suivante. */
 export async function setPhase(code, phase, extra = {}) {
-  await update(roomRef(code), { phase, playback: null, ...extra });
+  await update(roomRef(code), { phase, playback: null, timer: null, ...extra });
+}
+
+// ---------- Limite de temps ----------
+
+/** L'hôte lance le compte à rebours de la question (première lecture). */
+export async function startQuestionTimer(code, questionId) {
+  await set(ref(db, `rooms/${code}/timer`), {
+    questionId,
+    startedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Fin du compte à rebours de cette question (ms, horloge du serveur),
+ * ou null : pas de limite de temps, ou pas encore démarré.
+ */
+export function getTimerEndsAt(room, questionId) {
+  const { timeLimit } = getRoomSettings(room);
+  const timer = room?.timer;
+  if (timeLimit == null || !timer || timer.questionId !== questionId) return null;
+  if (typeof timer.startedAt !== 'number') return null;
+  return timer.startedAt + timeLimit * 1000;
 }
 
 // ---------- Lecture des extraits (diffusée par l'hôte) ----------
@@ -260,6 +315,7 @@ export async function startStage(code, stageId) {
     questionId: questions[0].id,
     [`answers/${stageId}`]: null,
     playback: null,
+    timer: null,
   });
 }
 
@@ -273,27 +329,41 @@ export async function goToPreviousQuestion(code, room) {
     questionIndex: prevIndex,
     questionId: questions[prevIndex].id,
     playback: null,
+    timer: null,
   });
 }
 
 /** L'hôte quitte une partie en cours : elle se termine pour tout le monde. */
 export async function endGame(code) {
-  await update(roomRef(code), { phase: 'closed', playback: null });
+  await update(roomRef(code), { phase: 'closed', playback: null, timer: null });
 }
 
-/** L'hôte passe à la question suivante, ou termine la manche. */
+/**
+ * L'hôte passe à la suite : correction de cette question (correction par
+ * question), sinon question suivante ou fin de manche.
+ */
 export async function goToNextQuestion(code, room) {
   const questions = getStageQuestions(room.stageId);
   const nextIndex = (room.questionIndex ?? 0) + 1;
 
-  if (nextIndex < questions.length) {
+  if (isPerQuestionCorrection()) {
+    await update(roomRef(code), {
+      phase: 'correction',
+      correctionIndex: room.questionIndex ?? 0,
+      revealed: false,
+      correctionInfo: '',
+      playback: null,
+      timer: null,
+    });
+  } else if (nextIndex < questions.length) {
     await update(roomRef(code), {
       questionIndex: nextIndex,
       questionId: questions[nextIndex].id,
       playback: null,
+      timer: null,
     });
   } else {
-    await update(roomRef(code), { phase: 'stageEnd', playback: null });
+    await update(roomRef(code), { phase: 'stageEnd', playback: null, timer: null });
   }
 }
 
@@ -383,20 +453,31 @@ export async function startCorrection(code) {
   });
 }
 
-/** L'hôte passe à la correction suivante, ou aux scores de la manche. */
+/**
+ * L'hôte passe à la suite : question suivante (correction par question),
+ * sinon correction suivante, ou scores de la manche après la dernière.
+ */
 export async function goToNextCorrection(code, room) {
   const questions = getStageQuestions(room.stageId);
   const nextIndex = (room.correctionIndex ?? 0) + 1;
 
-  if (nextIndex < questions.length) {
+  if (nextIndex >= questions.length) {
+    await update(roomRef(code), { phase: 'stageScore', playback: null, timer: null });
+  } else if (isPerQuestionCorrection()) {
+    await update(roomRef(code), {
+      phase: 'question',
+      questionIndex: nextIndex,
+      questionId: questions[nextIndex].id,
+      playback: null,
+      timer: null,
+    });
+  } else {
     await update(roomRef(code), {
       correctionIndex: nextIndex,
       revealed: false,
       correctionInfo: '',
       playback: null,
     });
-  } else {
-    await update(roomRef(code), { phase: 'stageScore', playback: null });
   }
 }
 
@@ -417,6 +498,7 @@ export async function playAgain(code) {
     revealed: null,
     correctionInfo: null,
     playback: null,
+    timer: null,
   });
 }
 
@@ -501,12 +583,30 @@ export function usePresence(code, uid, enabled) {
   }, [code, uid, enabled]);
 }
 
+/** Nombre de joueurs qui répondent (sans l'hôte s'il est maître du jeu). */
+function countCompetitors(room, playersById) {
+  const gameMaster = isHostGameMaster(room);
+  return Object.keys(playersById ?? {}).filter(
+    (id) => !(gameMaster && id === room?.hostUid)
+  ).length;
+}
+
+/**
+ * Joueurs qui répondent et figurent au classement : tous, sauf l'hôte
+ * s'il est maître du jeu. `players` : voir getPlayerList.
+ */
+export function getCompetitors(room, players) {
+  if (!isHostGameMaster(room)) return players;
+  return players.filter((p) => !p.isHost);
+}
+
 /**
  * Liste des joueurs triée par ordre d'arrivée, avec leur état de connexion.
  */
 export function getPlayerList(room) {
   const players = room?.players ?? {};
   const presence = room?.presence ?? {};
+  const gameMaster = isHostGameMaster(room);
 
   return Object.entries(players)
     .map(([id, p]) => ({
@@ -515,6 +615,7 @@ export function getPlayerList(room) {
       avatarId: p.avatarId,
       joinedAt: typeof p.joinedAt === 'number' ? p.joinedAt : 0,
       isHost: id === room?.hostUid,
+      isGameMaster: gameMaster && id === room?.hostUid,
       isConnected: !!presence[id],
     }))
     .sort((a, b) => a.joinedAt - b.joinedAt);

@@ -14,7 +14,13 @@ import { AVATARS } from '../data/avatars';
 import { STAGES } from '../data/stages';
 import { getStageTheme } from '../theme/stageTheme';
 import { theme } from '../theme/theme';
-import { getWinners, getWinnersTitle, rankPlayers } from '../lib/ranking';
+import {
+  formatSoloScore,
+  getWinners,
+  getWinnersTitle,
+  rankPlayers,
+} from '../lib/ranking';
+import { useLayout } from '../lib/useLayout';
 
 // ------- utils avatar -------
 
@@ -43,6 +49,7 @@ export function StageScoreScreen({
   waitingText = 'Waiting for the host…',
 }) {
   const { players: localPlayers } = usePlayers();
+  const { isWide } = useLayout();
   const players = playersProp ?? localPlayers;
 
   const stage = STAGES.find((s) => s.id === stageId);
@@ -57,10 +64,10 @@ export function StageScoreScreen({
 
   // Classement avec égalités (1, 1, 2…) : plusieurs gagnants possibles
   const orderedPlayersWithTotal = rankPlayers(players, scores);
-  const winnersTitle = getWinnersTitle(
-    getWinners(orderedPlayersWithTotal),
-    'this stage'
-  );
+  const winnersTitle =
+    players.length === 1
+      ? formatSoloScore(orderedPlayersWithTotal[0]?.total ?? 0)
+      : getWinnersTitle(getWinners(orderedPlayersWithTotal), 'this stage');
 
   if (!stage) {
     return (
@@ -88,6 +95,7 @@ export function StageScoreScreen({
         styles.container,
         { backgroundColor: stageTheme.background },
       ]}
+      contentStyle={isWide && styles.contentWide}
     >
       {/* Titre : "X wins this stage", "X and Y win this stage"… */}
       {winnersTitle ? (
@@ -116,6 +124,9 @@ export function StageScoreScreen({
       <View
         style={[
           styles.card,
+          // Sur mobile la carte occupe la hauteur disponible ; sur grand
+          // écran elle garde sa taille et l'ensemble est centré.
+          !isWide && styles.cardFill,
           { backgroundColor: stageTheme.cardBackground },
         ]}
       >
@@ -260,15 +271,21 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'space-between',
   },
+  // Grand écran : l'ensemble est centré verticalement
+  contentWide: {
+    justifyContent: 'center',
+  },
   title: {
     textAlign: 'center',
     marginBottom: 16,
   },
   card: {
-    flex: 1,
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingVertical: 12,
+  },
+  cardFill: {
+    flex: 1,
   },
   playerRow: {
     flexDirection: 'row',
@@ -285,16 +302,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   avatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     backgroundColor: theme.colors.gray[200],
     marginRight: 12,
   },
   avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     marginRight: 12,
     resizeMode: 'cover',
   },
@@ -323,7 +340,7 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 2,
-    marginVertical: 12,
+    marginVertical: 8,
   },
   footer: {
     flexDirection: 'row',

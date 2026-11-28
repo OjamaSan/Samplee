@@ -16,6 +16,7 @@ import { Podium } from '../components/Podium';
 import {
   getPodiumSlots,
   getWinners,
+  formatSoloScore,
   getWinnersTitle,
   rankPlayers,
 } from '../lib/ranking';
@@ -50,9 +51,12 @@ export function GameEndScreen({
   // Classement avec égalités (1, 1, 2…) et podium correspondant
   const orderedPlayersWithRank = rankPlayers(players, scores);
   const podiumSlots = getPodiumSlots(orderedPlayersWithRank);
+  // En solo, pas de gagnant : on annonce simplement le score
   const titleLabel =
-    getWinnersTitle(getWinners(orderedPlayersWithRank), 'the game') ??
-    'Game results';
+    players.length === 1
+      ? formatSoloScore(orderedPlayersWithRank[0]?.total ?? 0)
+      : getWinnersTitle(getWinners(orderedPlayersWithRank), 'the game') ??
+        'Game results';
 
   return (
     <ScreenContainer style={styles.container}>

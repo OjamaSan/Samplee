@@ -46,6 +46,29 @@ export function useSamplePlayer(source) {
 }
 
 /**
+ * Lance la lecture une seule fois, dès que le son est chargé
+ * (ex. audio de correction : l'hôte n'a pas à appuyer sur "Reveal answer").
+ *  - enabled : false → rien (joueur qui n'est pas l'hôte, déjà révélé…).
+ *    Seule sa valeur au moment du chargement compte.
+ * Si le navigateur refuse la lecture automatique, le bouton reste là.
+ */
+export function useAutoPlayOnce(player, enabled = true) {
+  const doneRef = useRef(false);
+  const { play } = player;
+  const isLoaded = !!player.status.isLoaded;
+
+  useEffect(() => {
+    if (!enabled || doneRef.current || !isLoaded) return;
+    doneRef.current = true;
+    try {
+      play();
+    } catch {
+      // lecture refusée : l'utilisateur lancera l'audio lui-même
+    }
+  }, [enabled, isLoaded, play]);
+}
+
+/**
  * Valeur animée de 0 à 1 qui avance au rythme de la lecture.
  *  - playing : la lecture est en cours
  *  - duration : durée totale (secondes)

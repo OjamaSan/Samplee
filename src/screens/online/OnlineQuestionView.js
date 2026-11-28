@@ -2,37 +2,62 @@
 //
 // Une question en mode en ligne. Chaque joueur répond sur son appareil ;
 // seul l'hôte joue l'extrait (tout le monde est dans la même pièce) et
-// passe à la question suivante.
+// passe à la question suivante. S'il est maître du jeu, il n'a pas de
+// réponse à donner.
+// Avec une limite de temps, l'hôte lance le compte à rebours à la
+// première lecture de l'extrait ; à zéro, les réponses sont figées.
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Image,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { AnswerStatusBadge } from '../../components/AnswerStatusBadge';
 import { Button } from '../../components/Button';
+import { isPerQuestionCorrection } from '../../config/gameConfig';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
+import { QuestionPrompt } from '../../components/QuestionPrompt';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
 import { ScreenContainer } from '../../components/ScreenContainer';
+import { TrackHeader } from '../../components/TrackHeader';
+import { Spacer, TwoColumns } from '../../components/TwoColumns';
+import { useCountdown } from '../../lib/useCountdown';
+import { useLayout } from '../../lib/useLayout';
 import {
   getCurrentAnswers,
   getStageQuestions,
+  getTimerEndsAt,
   goToNextQuestion,
   goToPreviousQuestion,
   isAnswerFinal,
   startEditingAnswer,
+  startQuestionTimer,
   submitAnswer,
+  useServerTimeOffset,
 } from '../../online/roomApi';
 import { useOnlinePlayback } from '../../online/useOnlinePlayback';
 import { useSamplePlayer } from '../../lib/samplePlayback';
 import { getStageTheme } from '../../theme/stageTheme';
 import { theme } from '../../theme/theme';
 
-export function OnlineQuestionView({ code, room, uid, isHost, players, question }) {
+/**
+ * - players : joueurs qui répondent (sans l'hôte s'il est maître du jeu)
+ * - timeLimit : secondes pour répondre, ou null
+ */
+export function OnlineQuestionView({
+  code,
+  room,
+  uid,
+  isHost,
+  players,
+  timeLimit = null,
+  question,
+}) {
   const stageTheme = getStageTheme(question.stageId);
   const tone = stageTheme.family;
+  const { isWide } = useLayout();
 
   const questions = getStageQuestions(room.stageId);
   const questionNumber = (room.questionIndex ?? 0) + 1;
@@ -40,6 +65,8 @@ export function OnlineQuestionView({ code, room, uid, isHost, players, question 
 
   const answers = getCurrentAnswers(room);
   const myAnswer = answers[uid] ?? null;
+  // Faux pour l'hôte maître du jeu : il ne répond pas
+  const isCompeting = players.some((p) => p.id === uid);
 
   // Une réponse en cours de modification ne compte pas comme donnée
   const answeredCount = players.filter((p) => isAnswerFinal(answers[p.id])).length;
@@ -48,7 +75,6 @@ export function OnlineQuestionView({ code, room, uid, isHost, players, question 
   const missingCount = players.filter(
     (p) => p.isConnected && !isAnswerFinal(answers[p.id])
   ).length;
-  const allAnswered = missingCount === 0;
 
   // ------- Extrait : joué chez l'hôte, progression affichée partout -------
   const sample = useSamplePlayer(isHost ? question.audioSource : null);
@@ -60,6 +86,23 @@ export function OnlineQuestionView({ code, room, uid, isHost, players, question 
     questionId: question.id,
     player: sample,
   });
+
+  // ------- Limite de temps -------
+  const offset = useServerTimeOffset();
+  const countdown = useCountdown(getTimerEndsAt(room, question.id), offset);
+  const timeUp = countdown.isOver;
+  const allAnswered = timeUp || missingCount === 0;
+
+  // L'hôte lance le compte à rebours à la première lecture de l'extrait
+  const timerRequestedRef = useRef(room.timer?.questionId === question.id);
+  useEffect(() => {
+    if (!isHost || timeLimit == null || !playback.isPlaying) return;
+    if (timerRequestedRef.current) return;
+    timerRequestedRef.current = true;
+    startQuestionTimer(code, question.id).catch(() => {
+      timerRequestedRef.current = false;
+    });
+  }, [isHost, timeLimit, playback.isPlaying, code, question.id]);
 
   // ------- Réponse du joueur -------
   const [editing, setEditing] = useState(!isAnswerFinal(myAnswer));
@@ -115,6 +158,20 @@ export function OnlineQuestionView({ code, room, uid, isHost, players, question 
     send({ artist: myAnswer?.artist ?? '', song: myAnswer?.song ?? '' });
   };
 
+  // Temps écoulé : ce qui est en cours de saisie est envoyé (le serveur
+  // l'accepte encore quelques secondes), sinon la réponse précédente
+  // est gardée telle quelle.
+  useEffect(() => {
+    if (!timeUp || !isCompeting || !editing) return;
+    const artist = draft.artist.trim();
+    const song = draft.song.trim();
+    if (artist || song) send({ artist, song });
+    else if (myAnswer) handleCancelEdit();
+    else setEditing(false);
+    // On ne réagit qu'au passage à zéro
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeUp]);
+
   // ------- Passage à la suite (hôte) -------
   const [advancing, setAdvancing] = useState(false);
   const handleNext = async () => {
@@ -138,242 +195,252 @@ export function OnlineQuestionView({ code, room, uid, isHost, players, question 
   };
 
   const isFirstQuestion = questionNumber <= 1;
-  const nextLabel = isLastQuestion ? 'Finish stage' : 'Next question';
+  const perQuestion = isPerQuestionCorrection();
+  const nextLabel = perQuestion
+    ? 'See answer'
+    : isLastQuestion
+      ? 'Finish stage'
+      : 'Next question';
+
+  const textInputStyle = [
+    styles.textInput,
+    { borderColor: stageTheme.palette[500], color: stageTheme.cardText },
+  ];
+
+  // ------- Ma réponse -------
+  const lockedAnswer = (
+    <View style={styles.sentTexts}>
+      <Text style={[styles.sentTitle, { color: stageTheme.cardText }]}>
+        {myAnswer ? "Time's up! Answer locked" : "Time's up!"}
+      </Text>
+      <Text
+        style={[styles.sentDetail, { color: stageTheme.cardText }]}
+        numberOfLines={2}
+      >
+        {myAnswer ? formatAnswer(myAnswer) : 'No answer'}
+      </Text>
+    </View>
+  );
+
+  const answerCard = !isCompeting ? null : (
+    <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
+      {timeUp && !sending ? (
+        lockedAnswer
+      ) : editing ? (
+        <>
+          <TextInput
+            style={textInputStyle}
+            placeholder="Artist name"
+            placeholderTextColor={stageTheme.palette[700]}
+            value={draft.artist}
+            onChangeText={(artist) => setDraft((d) => ({ ...d, artist }))}
+            autoCorrect={false}
+          />
+          <TextInput
+            style={textInputStyle}
+            placeholder="Song name"
+            placeholderTextColor={stageTheme.palette[700]}
+            value={draft.song}
+            onChangeText={(song) => setDraft((d) => ({ ...d, song }))}
+            autoCorrect={false}
+            onSubmitEditing={handleSubmit}
+          />
+          <View style={styles.inputFooter}>
+            {canCancel && (
+              <Button
+                variant="light"
+                tone={tone}
+                size="sm"
+                title="Cancel"
+                style={styles.inputFooterButton}
+                onPress={handleCancelEdit}
+                disabled={sending}
+              />
+            )}
+            <Button
+              variant="light"
+              tone={tone}
+              size="sm"
+              title="I don't know"
+              style={[styles.inputFooterButton, styles.inputFooterButtonWide]}
+              onPress={handleDontKnow}
+              disabled={sending}
+            />
+            <Button
+              variant="solid"
+              tone={tone}
+              size="sm"
+              title="Submit"
+              style={styles.inputFooterButton}
+              onPress={handleSubmit}
+              disabled={sending || (!draft.artist.trim() && !draft.song.trim())}
+            />
+          </View>
+          {!!sendError && (
+            <Text style={[styles.errorText, { color: stageTheme.cardText }]}>
+              {sendError}
+            </Text>
+          )}
+        </>
+      ) : (
+        <View style={styles.sentRow}>
+          <View style={styles.sentTexts}>
+            <Text style={[styles.sentTitle, { color: stageTheme.cardText }]}>
+              ✓ Answer sent
+            </Text>
+            <Text
+              style={[styles.sentDetail, { color: stageTheme.cardText }]}
+              numberOfLines={2}
+            >
+              {formatAnswer(myAnswer)}
+            </Text>
+          </View>
+          <View style={styles.changeButton}>
+            <Button
+              variant="solid"
+              tone={tone}
+              size="sm"
+              title="Change"
+              onPress={handleChange}
+            />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
+  // ------- Qui a répondu (grille de deux colonnes) -------
+  const answeredCard = (
+    <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
+      <Text style={[styles.cardTitle, { color: stageTheme.cardText }]}>
+        Answers {answeredCount}/{players.length}
+      </Text>
+      <View style={styles.grid}>
+        {players.map((player) => (
+          <View key={player.id} style={styles.gridItem}>
+            <OnlinePlayerRow
+              player={player}
+              isMe={player.id === uid}
+              textColor={stageTheme.cardText}
+              avatarSize={36}
+              right={
+                <AnswerStatusBadge
+                  size={28}
+                  palette={stageTheme.palette}
+                  status={
+                    isAnswerFinal(answers[player.id])
+                      ? 'answered'
+                      : player.isConnected
+                        ? 'waiting'
+                        : 'offline'
+                  }
+                />
+              }
+            />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+
+  // ------- Suite -------
+  const footer = isHost ? (
+    <>
+      <View style={styles.navRow}>
+        {/* Pas de retour arrière si la question précédente a déjà
+            été corrigée : on pourrait changer sa réponse. */}
+        {!perQuestion && (
+          <Button
+            variant="light"
+            tone={tone}
+            size="lg"
+            icon={<Text style={[styles.navIcon, { color: stageTheme.palette[700] }]}>◀</Text>}
+            onPress={handlePrevious}
+            disabled={isFirstQuestion || advancing}
+            style={styles.prevButton}
+          />
+        )}
+        <Button
+          variant="light"
+          tone={tone}
+          size="lg"
+          title={nextLabel}
+          onPress={handleNext}
+          disabled={!allAnswered || advancing}
+          style={styles.nextButton}
+        />
+      </View>
+      {!allAnswered && !timeUp && (
+        <View style={styles.waitingRow}>
+          <Text style={[styles.waitingText, { color: stageTheme.primaryText }]}>
+            {missingCount === 1
+              ? '1 player has not answered yet.'
+              : `${missingCount} players have not answered yet.`}
+          </Text>
+          <Button
+            variant="solid"
+            tone={tone}
+            size="sm"
+            title="Continue anyway"
+            onPress={handleNext}
+            disabled={advancing}
+            style={styles.skipButton}
+          />
+        </View>
+      )}
+    </>
+  ) : (
+    <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
+      {timeUp
+        ? "Time's up! Waiting for the host…"
+        : allAnswered
+          ? 'Everyone has answered! Waiting for the host…'
+          : timeLimit != null
+            ? 'You can change your answer until the time is up.'
+            : 'You can change your answer until the host moves on.'}
+    </Text>
+  );
 
   return (
     <ScreenContainer
       scroll
+      wide
       style={{ backgroundColor: stageTheme.background }}
-      contentStyle={styles.scrollContent}
+      contentStyle={[styles.content, isWide && styles.contentWide]}
       keyboardShouldPersistTaps="handled"
     >
-        <Text style={[styles.progress, { color: stageTheme.primaryText }]}>
-          Question {questionNumber}/{questions.length}
-        </Text>
-
-        {/* Sample original */}
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.centerText,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          {question.title}
-        </Text>
-
-        <View style={styles.coverWrapper}>
-          {question.coverSource && (
-            <Image
-              source={question.coverSource}
-              style={styles.coverImage}
-              resizeMode="cover"
+      <TwoColumns
+        left={
+          <TrackHeader
+            title={question.title}
+            coverSource={question.coverSource}
+            color={stageTheme.primaryText}
+            label={`${questionNumber}/${questions.length} · Original sample`}
+          >
+            <SamplePlayButton
+              tone={tone}
+              label={isHost ? 'Play sample' : 'Waiting host'}
+              isPlaying={playback.isPlaying}
+              progress={playback.progress}
+              onPlay={isHost ? sample.play : undefined}
+              onStop={isHost ? sample.stop : undefined}
             />
-          )}
-        </View>
-
-        <SamplePlayButton
-          tone={tone}
-          label={isHost ? 'Play sample' : 'Waiting host'}
-          isPlaying={playback.isPlaying}
-          progress={playback.progress}
-          onPlay={isHost ? sample.play : undefined}
-          onStop={isHost ? sample.stop : undefined}
-          style={styles.playButton}
-        />
-
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.centerText,
-            styles.questionText,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          What song uses this sample ?
-        </Text>
-
-        {/* Ma réponse */}
-        <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
-          {editing ? (
-            <>
-              <TextInput
-                style={[
-                  styles.textInput,
-                  {
-                    borderColor: stageTheme.palette[500],
-                    color: stageTheme.cardText,
-                  },
-                ]}
-                placeholder="Artist name"
-                placeholderTextColor={stageTheme.palette[700]}
-                value={draft.artist}
-                onChangeText={(artist) => setDraft((d) => ({ ...d, artist }))}
-                autoCorrect={false}
-              />
-              <TextInput
-                style={[
-                  styles.textInput,
-                  {
-                    borderColor: stageTheme.palette[500],
-                    color: stageTheme.cardText,
-                  },
-                ]}
-                placeholder="Song name"
-                placeholderTextColor={stageTheme.palette[700]}
-                value={draft.song}
-                onChangeText={(song) => setDraft((d) => ({ ...d, song }))}
-                autoCorrect={false}
-                onSubmitEditing={handleSubmit}
-              />
-              <View style={styles.inputFooter}>
-                {canCancel && (
-                  <Button
-                    variant="light"
-                    tone={tone}
-                    size="sm"
-                    title="Cancel"
-                    style={styles.inputFooterButton}
-                    onPress={handleCancelEdit}
-                    disabled={sending}
-                  />
-                )}
-                <Button
-                  variant="light"
-                  tone={tone}
-                  size="sm"
-                  title="I don't know"
-                  style={styles.inputFooterButton}
-                  onPress={handleDontKnow}
-                  disabled={sending}
-                />
-                <Button
-                  variant="solid"
-                  tone={tone}
-                  size="sm"
-                  title="Submit"
-                  style={styles.inputFooterButton}
-                  onPress={handleSubmit}
-                  disabled={sending || (!draft.artist.trim() && !draft.song.trim())}
-                />
-              </View>
-              {!!sendError && (
-                <Text style={[styles.errorText, { color: stageTheme.cardText }]}>
-                  {sendError}
-                </Text>
-              )}
-            </>
-          ) : (
-            <View style={styles.sentRow}>
-              <View style={styles.sentTexts}>
-                <Text style={[styles.sentTitle, { color: stageTheme.cardText }]}>
-                  ✓ Answer sent
-                </Text>
-                <Text
-                  style={[styles.sentDetail, { color: stageTheme.cardText }]}
-                  numberOfLines={2}
-                >
-                  {formatAnswer(myAnswer)}
-                </Text>
-              </View>
-              <View style={styles.changeButton}>
-                <Button
-                  variant="solid"
-                  tone={tone}
-                  size="sm"
-                  title="Change"
-                  onPress={handleChange}
-                />
-              </View>
-            </View>
-          )}
-        </View>
-
-        {/* Qui a répondu */}
-        <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
-          <Text style={[styles.cardTitle, { color: stageTheme.cardText }]}>
-            Answers {answeredCount}/{players.length}
-          </Text>
-          {players.map((player, index) => (
-            <View key={player.id}>
-              <OnlinePlayerRow
-                player={player}
-                isMe={player.id === uid}
-                textColor={stageTheme.cardText}
-                right={
-                  <Text style={[styles.statusText, { color: stageTheme.cardText }]}>
-                    {isAnswerFinal(answers[player.id])
-                      ? '✓'
-                      : player.isConnected
-                        ? '…'
-                        : '–'}
-                  </Text>
-                }
-              />
-              {index < players.length - 1 && (
-                <View
-                  style={[
-                    styles.separator,
-                    { backgroundColor: stageTheme.palette[300] },
-                  ]}
-                />
-              )}
-            </View>
-          ))}
-        </View>
-
-        {/* Suite */}
-        <View style={styles.footer}>
-          {isHost ? (
-            <>
-              <View style={styles.navRow}>
-                <Button
-                  variant="light"
-                  tone={tone}
-                  size="lg"
-                  icon={<Text style={[styles.navIcon, { color: stageTheme.palette[700] }]}>◀</Text>}
-                  onPress={handlePrevious}
-                  disabled={isFirstQuestion || advancing}
-                  style={styles.prevButton}
-                />
-                <Button
-                  variant="light"
-                  tone={tone}
-                  size="lg"
-                  title={nextLabel}
-                  onPress={handleNext}
-                  disabled={!allAnswered || advancing}
-                  style={styles.nextButton}
-                />
-              </View>
-              {!allAnswered && (
-                <>
-                  <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-                    {missingCount === 1
-                      ? '1 player has not answered yet.'
-                      : `${missingCount} players have not answered yet.`}
-                  </Text>
-                  <View style={styles.skipButton}>
-                    <Button
-                      variant="solid"
-                      tone={tone}
-                      size="sm"
-                      title="Continue anyway"
-                      onPress={handleNext}
-                      disabled={advancing}
-                    />
-                  </View>
-                </>
-              )}
-            </>
-          ) : (
-            <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-              {allAnswered
-                ? 'Everyone has answered! Waiting for the host…'
-                : 'You can change your answer until the host moves on.'}
-            </Text>
-          )}
-        </View>
+          </TrackHeader>
+        }
+        right={
+          <>
+            <QuestionPrompt
+              stageTheme={stageTheme}
+              timeLimit={timeLimit}
+              countdown={countdown}
+            />
+            {answerCard}
+            {answeredCard}
+            <Spacer min={0} />
+            {footer}
+          </>
+        }
+      />
     </ScreenContainer>
   );
 }
@@ -386,58 +453,61 @@ function formatAnswer(answer) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
   },
-  progress: {
-    ...theme.typography.bodySmCondensed,
-    textAlign: 'center',
-    marginBottom: 8,
-    opacity: 0.85,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  coverWrapper: {
-    alignItems: 'center',
-    marginVertical: 16,
-  },
-  coverImage: {
-    width: 180,
-    height: 180,
-    borderRadius: 12,
-  },
-  playButton: {
-    marginBottom: 16,
-  },
-  questionText: {
-    marginBottom: 16,
+  // Grand écran : le contenu est centré verticalement
+  contentWide: {
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingVertical: 32,
   },
   card: {
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginBottom: 12,
   },
   cardTitle: {
     ...theme.typography.bodyMd,
-    marginBottom: 12,
+    marginBottom: 8,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
+    columnGap: 12,
+  },
+  // Deux joueurs par ligne (l'écart entre colonnes est déduit)
+  gridItem: {
+    width: '47%',
+    flexGrow: 1,
   },
   textInput: {
     height: 44,
     borderRadius: 12,
     borderWidth: 2,
     paddingHorizontal: 12,
-    marginBottom: 12,
+    marginBottom: 10,
     minWidth: 0,
     ...theme.typography.bodyMd,
   },
+  // Les boutons se partagent la ligne ; sur écran très étroit,
+  // le dernier passe à la ligne plutôt que de tronquer son texte.
   inputFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
+  // Largeur de base ≈ largeur du libellé (le texte du Button ne la donne pas)
   inputFooterButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 100,
+  },
+  inputFooterButtonWide: {
+    flexBasis: 150,
   },
   errorText: {
     ...theme.typography.bodySmCondensed,
@@ -461,18 +531,6 @@ const styles = StyleSheet.create({
   changeButton: {
     width: 110,
   },
-  statusText: {
-    ...theme.typography.headingSm,
-    width: 32,
-    textAlign: 'center',
-  },
-  separator: {
-    height: 2,
-    marginVertical: 12,
-  },
-  footer: {
-    marginTop: 8,
-  },
   navRow: {
     flexDirection: 'row',
     gap: 12,
@@ -486,14 +544,30 @@ const styles = StyleSheet.create({
   navIcon: {
     ...theme.typography.headingSm,
   },
+  // "N players have not answered yet." + "Continue anyway" sur une ligne
+  // si la place le permet, sinon le bouton passe dessous (centré).
+  waitingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 12,
+    marginTop: 12,
+  },
+  waitingText: {
+    ...theme.typography.bodyMd,
+    textAlign: 'center',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 200,
+  },
+  // Largeur fixe : le libellé du Button ne lui donne pas de largeur propre
+  skipButton: {
+    width: 200,
+  },
   hintText: {
     ...theme.typography.bodyMd,
     textAlign: 'center',
-    marginTop: 8,
-  },
-  skipButton: {
-    width: 200,
-    alignSelf: 'center',
     marginTop: 8,
   },
 });

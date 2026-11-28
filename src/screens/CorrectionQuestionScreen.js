@@ -5,8 +5,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button } from '../components/Button';
 import { SamplePlayButton } from '../components/SamplePlayButton';
-import { usePlaybackProgress, useSamplePlayer } from '../lib/samplePlayback';
+import {
+  useAutoPlayOnce,
+  usePlaybackProgress,
+  useSamplePlayer,
+} from '../lib/samplePlayback';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { TrackHeader } from '../components/TrackHeader';
+import { Spacer, TwoColumns } from '../components/TwoColumns';
+import { useLayout } from '../lib/useLayout';
 import { usePlayers } from '../context/PlayersContext';
 import { AVATARS } from '../data/avatars';
 import { getStageTheme } from '../theme/stageTheme';
@@ -33,8 +40,10 @@ export function CorrectionQuestionScreen({
   question,
   answersByPlayer,
   onNext,
+  nextLabel = 'Next question',
 }) {
   const { players } = usePlayers();
+  const { isWide } = useLayout();
 
   // thème du stage
   const stageTheme = getStageTheme(question.stageId);
@@ -48,7 +57,15 @@ export function CorrectionQuestionScreen({
     duration: correction.duration,
   });
 
+  // L'audio de correction démarre tout seul en arrivant sur l'écran
+  useAutoPlayOnce(correction);
+
+  // "Listen again" dès que l'audio a vraiment joué (si la lecture
+  // automatique est refusée, le bouton garde "Reveal answer")
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
+  useEffect(() => {
+    if (correction.isPlaying) setHasPlayedOnce(true);
+  }, [correction.isPlaying]);
   const [hasRevealed, setHasRevealed] = useState(false);
   const [infoText, setInfoText] = useState('');
 
@@ -92,7 +109,7 @@ export function CorrectionQuestionScreen({
   }, [players, answersByPlayer, question]);
 
   const handleRevealOrListen = () => {
-    if (correction.play()) setHasPlayedOnce(true);
+    correction.play();
   };
 
   const buttonLabel = hasPlayedOnce ? 'Listen again' : 'Reveal answer';
@@ -209,65 +226,18 @@ export function CorrectionQuestionScreen({
           </Text>
         </View>
 
-        <View style={styles.detailRow}>
-          <Text
-            style={[
-              styles.detailLabel,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            Artist :
-          </Text>
-          <Text
-            style={[
-              styles.detailValue,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            {ans.artist || '—'}
-          </Text>
-        </View>
-        <View style={styles.detailResultRow}>
-          <Text
-            style={[
-              styles.detailResultText,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            {scoreInfo.artistOk ? '✅ +1' : '❌ +0'}
-          </Text>
-        </View>
-
-        <View style={{ height: 8 }} />
-
-        <View style={styles.detailRow}>
-          <Text
-            style={[
-              styles.detailLabel,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            Song :
-          </Text>
-          <Text
-            style={[
-              styles.detailValue,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            {ans.song || '—'}
-          </Text>
-        </View>
-        <View style={styles.detailResultRow}>
-          <Text
-            style={[
-              styles.detailResultText,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            {scoreInfo.songOk ? '✅ +1' : '❌ +0'}
-          </Text>
-        </View>
+        <DetailRow
+          label="Artist"
+          value={ans.artist}
+          ok={scoreInfo.artistOk}
+          color={stageTheme.cardText}
+        />
+        <DetailRow
+          label="Song"
+          value={ans.song}
+          ok={scoreInfo.songOk}
+          color={stageTheme.cardText}
+        />
 
         <View style={styles.detailFooter}>
           <Button
@@ -286,114 +256,93 @@ export function CorrectionQuestionScreen({
 
   return (
     <ScreenContainer
-      style={[
-        styles.container,
-        { backgroundColor: stageTheme.background },
-      ]}
+      scroll
+      wide
+      style={{ backgroundColor: stageTheme.background }}
+      contentStyle={[styles.content, isWide && styles.contentWide]}
     >
-      {/* Titre + cover */}
-      <Text
-        style={[
-          theme.typography.headingSm,
-          styles.title,
-          { color: stageTheme.primaryText },
-        ]}
-      >
-        {topTitle}
-      </Text>
+      <TwoColumns
+        left={
+          <TrackHeader
+            title={topTitle}
+            coverSource={topCoverSource}
+            color={stageTheme.primaryText}
+            label={isRevealed ? 'Answer' : 'Original sample'}
+          >
+            {/* zone texte bpm/pitch (hauteur réservée : pas de saut) */}
+            <Text
+              style={[styles.infoText, { color: stageTheme.primaryText }]}
+              numberOfLines={1}
+            >
+              {infoText}
+            </Text>
+            <SamplePlayButton
+              tone={tone}
+              label={buttonLabel}
+              isPlaying={correction.isPlaying}
+              progress={correctionProgress}
+              onPlay={handleRevealOrListen}
+              onStop={correction.stop}
+            />
+          </TrackHeader>
+        }
+        right={
+          <>
+            {isInDetailMode ? renderPlayerDetail() : renderPlayersList()}
 
-      <View style={styles.coverWrapper}>
-        {topCoverSource && (
-          <Image
-            source={topCoverSource}
-            style={styles.coverImage}
-            resizeMode="cover"
-          />
-        )}
-      </View>
+            <Spacer />
 
-      {/* zone texte bpm/pitch */}
-      <View style={styles.infoZone}>
-        <Text
-          style={[
-            styles.infoText,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          {infoText}
-        </Text>
-      </View>
-
-      {/* Bouton reveal / listen */}
-      <View style={styles.revealButtonWrapper}>
-        <SamplePlayButton
-          tone={tone}
-          label={buttonLabel}
-          isPlaying={correction.isPlaying}
-          progress={correctionProgress}
-          onPlay={handleRevealOrListen}
-          onStop={correction.stop}
-        />
-      </View>
-
-      {/* Liste joueurs ou détail joueur */}
-      {isInDetailMode ? renderPlayerDetail() : renderPlayersList()}
-
-      {/* Next question */}
-      <View style={styles.footer}>
-        <Button
-          variant="light"
-          tone={tone}
-          size="lg"
-          title="Next question"
-          onPress={handleNext}
-        />
-      </View>
+            <Button
+              variant="light"
+              tone={tone}
+              size="lg"
+              title={nextLabel}
+              onPress={handleNext}
+            />
+          </>
+        }
+      />
     </ScreenContainer>
+  );
+}
+
+// Une ligne du détail : "Artist  Daft Punk  ✅ +1"
+function DetailRow({ label, value, ok, color }) {
+  return (
+    <View style={styles.detailRow}>
+      <Text style={[styles.detailLabel, { color }]}>{label}</Text>
+      <Text style={[styles.detailValue, { color }]} numberOfLines={2}>
+        {value || '—'}
+      </Text>
+      <Text style={[styles.detailResultText, { color }]}>
+        {ok ? '✅ +1' : '❌ +0'}
+      </Text>
+    </View>
   );
 }
 
 export default CorrectionQuestionScreen;
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-    flex: 1,
-    justifyContent: 'space-between',
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
   },
-  title: {
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  coverWrapper: {
-    alignItems: 'center',
-  },
-  coverImage: {
-    width: 200,
-    height: 200,
-    borderRadius: 12,
-  },
-  infoZone: {
-    minHeight: 24,
-    alignItems: 'center',
+  // Grand écran : le contenu est centré verticalement
+  contentWide: {
     justifyContent: 'center',
-    marginTop: 16,
-    marginBottom: 8,
+    paddingHorizontal: 32,
+    paddingVertical: 32,
   },
   infoText: {
     ...theme.typography.bodyMd,
-    textAlign: 'center',
-  },
-  revealButtonWrapper: {
-    alignItems: 'center',
-    marginBottom: 16,
+    minHeight: 22,
   },
   playersCard: {
     borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 16,
+    paddingVertical: 12,
   },
   playerRow: {
     flexDirection: 'row',
@@ -403,27 +352,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    minWidth: 0,
   },
   avatarPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     backgroundColor: theme.colors.gray[200],
     marginRight: 12,
   },
   avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
     marginRight: 12,
     resizeMode: 'cover',
   },
   playerName: {
     ...theme.typography.bodyMd,
+    flexShrink: 1,
   },
   scoreBadge: {
-    width: 40,
-    height: 40,
+    width: 36,
+    height: 36,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
@@ -444,37 +395,35 @@ const styles = StyleSheet.create({
   },
   playerSeparator: {
     height: 2,
-    marginVertical: 12,
+    marginVertical: 8,
   },
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingVertical: 4,
   },
   detailLabel: {
-    ...theme.typography.bodyMd,
-    marginRight: 8,
+    ...theme.typography.bodySmCondensed,
+    textTransform: 'uppercase',
+    opacity: 0.8,
+    width: 56,
   },
   detailValue: {
     ...theme.typography.bodyMd,
-    flexShrink: 1,
-  },
-  detailResultRow: {
-    alignItems: 'flex-start',
-    marginTop: 4,
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8,
   },
   detailResultText: {
     ...theme.typography.bodyMd,
   },
   detailFooter: {
-    marginTop: 16,
+    marginTop: 12,
     alignItems: 'center',
-  },
-  footer: {
-    marginTop: 24,
   },
 });

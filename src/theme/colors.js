@@ -46,7 +46,7 @@ export const colors = {
     200: '#D6C2EF',
     300: '#C8A2F6',
     500: '#A46AD0',
-    700: '#924FD9',
+    700: '#7D3CC2', // assombri (ombres nettes et textes des boutons du stage Rap)
     900: '#6434A7',
   },
   lime: {

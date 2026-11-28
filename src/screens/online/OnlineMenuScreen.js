@@ -1,7 +1,8 @@
 // src/screens/online/OnlineMenuScreen.js
 //
 // Point d'entrée du mode en ligne : on choisit son pseudo / avatar,
-// puis on crée une partie ou on en rejoint une avec un code.
+// puis on crée une partie (après en avoir choisi les réglages)
+// ou on en rejoint une avec un code.
 
 import React, { useRef, useState } from 'react';
 import {
@@ -17,7 +18,9 @@ import {
   ScreenContainer,
   useScrollToEndWhen,
 } from '../../components/ScreenContainer';
+import { DEFAULT_SETTINGS } from '../../config/gameConfig';
 import { loadProfile, saveProfile } from '../../online/localProfile';
+import { GameSettingsScreen } from '../GameSettingsScreen';
 import {
   createRoom,
   isValidCode,
@@ -32,6 +35,9 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
   const [error, setError] = useState('');
+  // Création d'une partie : on passe d'abord par l'écran des réglages
+  const [showSettings, setShowSettings] = useState(false);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const scrollRef = useRef(null);
   useScrollToEndWhen(scrollRef, error);
 
@@ -52,7 +58,16 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
     }
   };
 
-  const handleCreate = () => run('create', () => createRoom(profile));
+  const handleCreate = () => {
+    setError('');
+    saveProfile(profile);
+    setShowSettings(true);
+  };
+
+  const handleConfirmSettings = (next) => {
+    setSettings(next);
+    run('create', () => createRoom(profile, next));
+  };
 
   const handleJoin = () =>
     run('join', async () => {
@@ -60,6 +75,23 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
       await joinRoom(roomCode, profile);
       return roomCode;
     });
+
+  if (showSettings) {
+    return (
+      <GameSettingsScreen
+        settings={settings}
+        showHostRole
+        confirmLabel="Create game"
+        onConfirm={handleConfirmSettings}
+        onBack={() => {
+          setError('');
+          setShowSettings(false);
+        }}
+        busy={busy === 'create'}
+        error={error}
+      />
+    );
+  }
 
   return (
     <ScreenContainer

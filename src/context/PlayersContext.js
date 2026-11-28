@@ -2,11 +2,15 @@
 
 import React, {
   createContext,
+  useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { DEFAULT_SETTINGS } from '../config/gameConfig';
 import { AVATARS } from '../data/avatars';
+import { loadProfile } from '../online/localProfile';
 
 const PlayersContext = createContext(null);
 
@@ -41,15 +45,55 @@ function createInitialPlayers() {
   ];
 }
 
+// Joueur unique du mode solo : on reprend le dernier pseudo / avatar
+// utilisé sur cet appareil.
+function createSoloPlayer() {
+  const profile = loadProfile();
+  return {
+    id: 'solo',
+    name: profile.name.trim() || 'Player',
+    avatarId: profile.avatarId,
+  };
+}
+
+/**
+ * Partie locale (sur cet appareil) :
+ *  - mode : 'single' (un joueur) | 'oneDevice' (plusieurs, à tour de rôle)
+ *  - players : joueurs de la partie (en solo, le joueur unique)
+ *  - setPlayers : modifie la liste du mode One device
+ *  - settings : réglages de la partie (voir gameConfig)
+ */
 export function PlayersProvider({ children }) {
-  const [players, setPlayers] = useState(() => createInitialPlayers());
+  const [localPlayers, setPlayers] = useState(() => createInitialPlayers());
+  const [soloPlayer, setSoloPlayer] = useState(() => createSoloPlayer());
+  const [mode, setModeState] = useState('oneDevice');
+
+  // En passant en solo, on reprend le pseudo le plus récent
+  // (il a pu changer entre-temps dans le mode en ligne).
+  const setMode = useCallback((nextMode) => {
+    if (nextMode === 'single') setSoloPlayer(createSoloPlayer());
+    setModeState(nextMode);
+  }, []);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
   // Pour générer des IDs uniques pour les nouveaux joueurs
   const nextPlayerIdRef = useRef(3);
 
+  // Mémorisé : les écrans de jeu se réinitialisent quand la liste change
+  const soloList = useMemo(() => [soloPlayer], [soloPlayer]);
+  const players = mode === 'single' ? soloList : localPlayers;
+
   return (
     <PlayersContext.Provider
-      value={{ players, setPlayers, nextPlayerIdRef }}
+      value={{
+        players,
+        setPlayers,
+        nextPlayerIdRef,
+        mode,
+        setMode,
+        settings,
+        setSettings,
+      }}
     >
       {children}
     </PlayersContext.Provider>

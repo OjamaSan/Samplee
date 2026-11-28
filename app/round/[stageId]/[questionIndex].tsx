@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import SampleQuestionScreen from '@/src/screens/SampleQuestionScreen';
 import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
 import { saveQuestionResults } from '@/src/data/roundResultsStore';
+import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 
 type StageId = keyof typeof QUESTIONS_BY_STAGE;
 
@@ -41,6 +42,7 @@ export default function RoundRoute() {
   }
 
   const question = questions[index];
+  const perQuestion = isPerQuestionCorrection();
 
   const handleNext = (result: {
     questionId: string;
@@ -51,7 +53,13 @@ export default function RoundRoute() {
     // On enregistre les réponses de cette question
     saveQuestionResults(rawStageId, result.questionId, index, result.answersByPlayer);
 
-    if (!isLast) {
+    if (perQuestion) {
+      // correction de cette question tout de suite
+      router.replace({
+        pathname: '/correction/[stageId]/[questionIndex]',
+        params: { stageId: rawStageId, questionIndex: String(index) },
+      });
+    } else if (!isLast) {
       // question suivante (replace : pas de retour vers une question déjà jouée)
       router.replace({
         pathname: '/round/[stageId]/[questionIndex]',
@@ -73,6 +81,7 @@ export default function RoundRoute() {
     <SampleQuestionScreen
       key={question.id}
       question={question}
+      nextLabel={perQuestion ? 'See answer' : 'Next question'}
       onNext={handleNext}
     />
   );

@@ -6,13 +6,16 @@
 // en même temps. Les points ne s'affichent qu'après la révélation.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
 import { ScreenContainer } from '../../components/ScreenContainer';
+import { TrackHeader } from '../../components/TrackHeader';
+import { Spacer, TwoColumns } from '../../components/TwoColumns';
+import { useLayout } from '../../lib/useLayout';
 import { getAnswerResult } from '../../lib/checkAnswer';
-import { useSamplePlayer } from '../../lib/samplePlayback';
+import { useAutoPlayOnce, useSamplePlayer } from '../../lib/samplePlayback';
 import {
   getAnswersFor,
   getStageQuestions,
@@ -26,6 +29,7 @@ import { theme } from '../../theme/theme';
 export function OnlineCorrectionView({ code, room, uid, isHost, players, question }) {
   const stageTheme = getStageTheme(question.stageId);
   const tone = stageTheme.family;
+  const { isWide } = useLayout();
 
   const questions = getStageQuestions(room.stageId);
   const questionNumber = (room.correctionIndex ?? 0) + 1;
@@ -58,15 +62,32 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
   });
   useBroadcastCorrectionSteps({ code, room, question, status: correction.status, isHost });
 
+  // "Listen again" dès que l'audio a vraiment joué
   const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
+  useEffect(() => {
+    if (correction.isPlaying) setHasPlayedOnce(true);
+  }, [correction.isPlaying]);
+
   const handlePlay = () => {
     // Pas d'audio de correction : on révèle directement
     if (!question.correctionAudioSource) {
       updateCorrection(code, { revealed: true }).catch(() => {});
       return;
     }
-    if (correction.play()) setHasPlayedOnce(true);
+    correction.play();
   };
+
+  // Chez l'hôte, la correction démarre toute seule en arrivant sur l'écran
+  // (une seule action pour passer de la question à la correction).
+  // Pas si elle est déjà révélée (ex. l'hôte recharge la page).
+  const autoStart = isHost && !isRevealed;
+  useAutoPlayOnce(correction, autoStart);
+  const noAudioRevealedRef = useRef(false);
+  useEffect(() => {
+    if (!autoStart || question.correctionAudioSource || noAudioRevealedRef.current) return;
+    noAudioRevealedRef.current = true;
+    updateCorrection(code, { revealed: true }).catch(() => {});
+  }, [autoStart, question.correctionAudioSource, code]);
 
   const playLabel = !isHost
     ? 'Waiting host'
@@ -85,110 +106,114 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
     }
   };
 
+  // Joueurs : réponses et points (après révélation)
+  const playersCard = (
+    <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
+      {players.map((player, index) => {
+        const result = results[player.id];
+        return (
+          <View key={player.id}>
+            <OnlinePlayerRow
+              player={player}
+              isMe={player.id === uid}
+              textColor={stageTheme.cardText}
+              avatarSize={40}
+              right={
+                <View style={styles.rightZone}>
+                  {isRevealed && (
+                    <Text
+                      style={[styles.answerText, { color: stageTheme.cardText }]}
+                      numberOfLines={2}
+                    >
+                      {formatAnswerWithResult(answers[player.id], result)}
+                    </Text>
+                  )}
+                  <View
+                    style={[
+                      styles.scoreBadge,
+                      { backgroundColor: stageTheme.palette[700] },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.scoreText, { color: stageTheme.cardBackground }]}
+                    >
+                      {isRevealed ? `+${result.score}` : '?'}
+                    </Text>
+                  </View>
+                </View>
+              }
+            />
+            {index < players.length - 1 && (
+              <View
+                style={[
+                  styles.separator,
+                  { backgroundColor: stageTheme.palette[300] },
+                ]}
+              />
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+
   return (
     <ScreenContainer
       scroll
+      wide
       style={{ backgroundColor: stageTheme.background }}
-      contentStyle={styles.scrollContent}
+      contentStyle={[styles.content, isWide && styles.contentWide]}
     >
-        <Text style={[styles.progress, { color: stageTheme.primaryText }]}>
-          Correction {questionNumber}/{questions.length}
-        </Text>
-
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.centerText,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          {title}
-        </Text>
-
-        <View style={styles.coverWrapper}>
-          {coverSource && (
-            <Image source={coverSource} style={styles.coverImage} resizeMode="cover" />
-          )}
-        </View>
-
-        {/* Texte bpm / pitch diffusé par l'hôte */}
-        <View style={styles.infoZone}>
-          <Text style={[styles.infoText, { color: stageTheme.primaryText }]}>
-            {infoText}
-          </Text>
-        </View>
-
-        <SamplePlayButton
-          tone={tone}
-          label={playLabel}
-          isPlaying={playback.isPlaying}
-          progress={playback.progress}
-          onPlay={isHost ? handlePlay : undefined}
-          onStop={isHost ? correction.stop : undefined}
-          style={styles.playButton}
-        />
-
-        {/* Joueurs : réponses et points (après révélation) */}
-        <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
-          {players.map((player, index) => {
-            const result = results[player.id];
-            return (
-              <View key={player.id}>
-                <OnlinePlayerRow
-                  player={player}
-                  isMe={player.id === uid}
-                  textColor={stageTheme.cardText}
-                  right={
-                    <View
-                      style={[
-                        styles.scoreBadge,
-                        { backgroundColor: stageTheme.palette[700] },
-                      ]}
-                    >
-                      <Text
-                        style={[styles.scoreText, { color: stageTheme.cardBackground }]}
-                      >
-                        {isRevealed ? `+${result.score}` : '?'}
-                      </Text>
-                    </View>
-                  }
-                />
-                {isRevealed && (
-                  <Text style={[styles.answerText, { color: stageTheme.cardText }]}>
-                    {formatAnswerWithResult(answers[player.id], result)}
-                  </Text>
-                )}
-                {index < players.length - 1 && (
-                  <View
-                    style={[
-                      styles.separator,
-                      { backgroundColor: stageTheme.palette[300] },
-                    ]}
-                  />
-                )}
-              </View>
-            );
-          })}
-        </View>
-
-        <View style={styles.footer}>
-          {isHost ? (
-            <Button
-              variant="light"
+      <TwoColumns
+        left={
+          <TrackHeader
+            title={title}
+            coverSource={coverSource}
+            color={stageTheme.primaryText}
+            label={`${questionNumber}/${questions.length} · ${
+              isRevealed ? 'Answer' : 'Original sample'
+            }`}
+          >
+            {/* Texte bpm / pitch diffusé par l'hôte (hauteur réservée) */}
+            <Text
+              style={[styles.infoText, { color: stageTheme.primaryText }]}
+              numberOfLines={1}
+            >
+              {infoText}
+            </Text>
+            <SamplePlayButton
               tone={tone}
-              size="lg"
-              title={isLast ? 'See scores' : 'Next question'}
-              onPress={handleNext}
-              disabled={advancing}
+              label={playLabel}
+              isPlaying={playback.isPlaying}
+              progress={playback.progress}
+              onPlay={isHost ? handlePlay : undefined}
+              onStop={isHost ? correction.stop : undefined}
             />
-          ) : (
-            isRevealed && (
-              <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-                Waiting for the host…
-              </Text>
-            )
-          )}
-        </View>
+          </TrackHeader>
+        }
+        right={
+          <>
+            {playersCard}
+            <Spacer />
+            {isHost ? (
+              <Button
+                variant="light"
+                tone={tone}
+                size="lg"
+                title={isLast ? 'See scores' : 'Next question'}
+                onPress={handleNext}
+                disabled={advancing}
+              />
+            ) : (
+              isRevealed && (
+                <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
+                  Waiting for the host…
+                </Text>
+              )
+            )}
+          </>
+        }
+      />
     </ScreenContainer>
   );
 }
@@ -243,51 +268,42 @@ function useBroadcastCorrectionSteps({ code, room, question, status, isHost }) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
   },
-  progress: {
-    ...theme.typography.bodySmCondensed,
-    textAlign: 'center',
-    marginBottom: 8,
-    opacity: 0.85,
-  },
-  centerText: {
-    textAlign: 'center',
-  },
-  coverWrapper: {
-    alignItems: 'center',
-    marginTop: 16,
-  },
-  coverImage: {
-    width: 180,
-    height: 180,
-    borderRadius: 12,
-  },
-  infoZone: {
-    minHeight: 24,
-    alignItems: 'center',
+  // Grand écran : le contenu est centré verticalement
+  contentWide: {
     justifyContent: 'center',
-    marginTop: 12,
-    marginBottom: 8,
+    paddingHorizontal: 32,
+    paddingVertical: 32,
   },
   infoText: {
     ...theme.typography.bodyMd,
-    textAlign: 'center',
-  },
-  playButton: {
-    marginBottom: 16,
+    minHeight: 22,
   },
   card: {
     borderRadius: 16,
-    padding: 16,
-    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  // Réponse du joueur (après révélation) + badge de points, à droite du nom
+  rightZone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    maxWidth: '60%',
+  },
+  answerText: {
+    ...theme.typography.bodySmCondensed,
+    textAlign: 'right',
+    flexShrink: 1,
   },
   scoreBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 8,
@@ -295,17 +311,9 @@ const styles = StyleSheet.create({
   scoreText: {
     ...theme.typography.bodyMd,
   },
-  answerText: {
-    ...theme.typography.bodySmCondensed,
-    marginTop: 6,
-    marginLeft: 60,
-  },
   separator: {
     height: 2,
-    marginVertical: 12,
-  },
-  footer: {
-    marginTop: 8,
+    marginVertical: 8,
   },
   hintText: {
     ...theme.typography.bodyMd,

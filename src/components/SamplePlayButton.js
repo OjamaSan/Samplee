@@ -3,6 +3,8 @@
 // Bouton de lecture d'un extrait : pendant la lecture, il reste enfoncé,
 // affiche "Now playing" et se remplit comme une barre de progression.
 // Avec onStop, un bouton stop rouge est affiché à sa droite.
+// L'alignement (centré, à gauche…) est laissé au parent ; le bouton
+// de lecture rétrécit si sa ligne est plus étroite que 200 px + stop.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
@@ -64,11 +66,13 @@ export default SamplePlayButton;
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignSelf: 'center',
     gap: 8,
   },
+  // 200 px, mais rétrécit si la place manque (en-tête mobile)
   playButton: {
-    width: 200,
+    flexBasis: 200,
+    flexShrink: 1,
+    minWidth: 0,
   },
   stopButton: {
     width: 44,

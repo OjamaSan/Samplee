@@ -6,7 +6,7 @@ import { theme } from '../theme/theme';
 import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
 
-export function HomeScreen({ onNewGame, onPlayOnline }) {
+export function HomeScreen({ onPlay }) {
   return (
     <ScreenContainer style={styles.container}>
       <View style={styles.content}>
@@ -21,18 +21,11 @@ export function HomeScreen({ onNewGame, onPlayOnline }) {
         {/* Colonne de boutons */}
         <View style={styles.buttonsColumn}>
           <Button
-            title="One device"
-            variant="light"
-            tone="rouge"
-            size="lg"
-            onPress={onNewGame}
-          />
-          <Button
-            title="Play online"
+            title="Play"
             variant="solid"
             tone="green"
             size="lg"
-            onPress={onPlayOnline}
+            onPress={onPlay}
           />
           <Button
             title="How to play ?"
