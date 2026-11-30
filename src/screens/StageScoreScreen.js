@@ -1,7 +1,7 @@
 // src/screens/StageScoreScreen.js
 
-import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
-import { getStageResults } from '@/src/data/roundResultsStore';
+import { getQuestionResults, getRound } from '@/src/data/roundResultsStore';
+import { getRoundQuestions } from '@/src/lib/rounds';
 import {
   computeScoreForPlayer
 } from '@/src/lib/checkAnswer';
@@ -32,7 +32,8 @@ function getAvatarSource(avatarId) {
 
 /**
  * Props :
- *  - stageId
+ *  - stageId : stage joué (titre, couleurs)
+ *  - roundId : manche locale dont on affiche les scores (absent en ligne)
  *  - onNextStage()
  *  - onEndGame()
  *  - players?, scores? : fournis par le mode en ligne ({ [playerId]: points }).
@@ -42,6 +43,7 @@ function getAvatarSource(avatarId) {
  */
 export function StageScoreScreen({
   stageId,
+  roundId,
   onNextStage,
   onEndGame,
   players: playersProp,
@@ -53,14 +55,12 @@ export function StageScoreScreen({
   const players = playersProp ?? localPlayers;
 
   const stage = STAGES.find((s) => s.id === stageId);
-  const stageLabel = stage
-    ? `${stage.title} (${stage.periodLabel})`
-    : stageId;
+  const stageLabel = stage ? stage.title : stageId;
 
   const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family;
 
-  const scores = scoresProp ?? computeLocalStageScores(stageId, players);
+  const scores = scoresProp ?? computeLocalRoundScores(roundId, players);
 
   // Classement avec égalités (1, 1, 2…) : plusieurs gagnants possibles
   const orderedPlayersWithTotal = rankPlayers(players, scores);
@@ -242,21 +242,17 @@ export function StageScoreScreen({
 export default StageScoreScreen;
 
 // Scores d'une manche à partir des réponses de la partie locale
-function computeLocalStageScores(stageId, players) {
-  const questions = QUESTIONS_BY_STAGE[stageId] || [];
-  const stageResults = getStageResults(stageId);
-
+function computeLocalRoundScores(roundId, players) {
   const scores = {};
   players.forEach((p) => {
     scores[p.id] = 0;
   });
 
-  questions.forEach((q) => {
-    const res = stageResults?.[q.id];
-    if (!res) return;
+  getRoundQuestions(getRound(roundId)).forEach((q) => {
+    const answersByPlayer = getQuestionResults(roundId, q.id);
+    if (!answersByPlayer) return;
     players.forEach((p) => {
-      const ans = res.answersByPlayer?.[p.id];
-      scores[p.id] += computeScoreForPlayer(ans, q);
+      scores[p.id] += computeScoreForPlayer(answersByPlayer[p.id], q);
     });
   });
 

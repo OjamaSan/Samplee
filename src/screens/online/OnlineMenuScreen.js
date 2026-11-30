@@ -19,6 +19,7 @@ import {
   useScrollToEndWhen,
 } from '../../components/ScreenContainer';
 import { DEFAULT_SETTINGS } from '../../config/gameConfig';
+import { useLayout } from '../../lib/useLayout';
 import { loadProfile, saveProfile } from '../../online/localProfile';
 import { GameSettingsScreen } from '../GameSettingsScreen';
 import {
@@ -40,6 +41,7 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const scrollRef = useRef(null);
   useScrollToEndWhen(scrollRef, error);
+  const { isWide } = useLayout();
 
   const hasName = sanitizeName(profile.name).length > 0;
   const canJoin = hasName && isValidCode(code);
@@ -93,87 +95,118 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
     );
   }
 
+  // Créer ou rejoindre : sous le profil sur mobile, à sa droite sur desktop
+  const actions = (
+    <>
+      {isWide && (
+        <Text style={[theme.typography.headingMd, styles.sectionTitle]}>
+          Host a game
+        </Text>
+      )}
+      <Button
+        title="Create a game"
+        variant="solid"
+        tone="green"
+        size="lg"
+        onPress={handleCreate}
+        disabled={!hasName || busy !== null}
+      />
+
+      <Text
+        style={[
+          isWide ? theme.typography.headingMd : theme.typography.headingSm,
+          isWide ? styles.sectionTitle : styles.orText,
+          isWide && styles.sectionTitleSpaced,
+        ]}
+      >
+        {isWide ? 'Join a game' : "or join a friend's game"}
+      </Text>
+
+      <View style={styles.joinRow}>
+        <TextInput
+          value={code}
+          onChangeText={(text) => setCode(normalizeCode(text))}
+          placeholder="CODE"
+          placeholderTextColor={theme.colors.rouge[300]}
+          style={styles.codeInput}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={4}
+          onSubmitEditing={() => canJoin && handleJoin()}
+          accessibilityLabel="Game code"
+        />
+        <View style={styles.joinButtonWrapper}>
+          <Button
+            title="Join"
+            variant="solid"
+            tone="blue"
+            size="lg"
+            onPress={handleJoin}
+            disabled={!canJoin || busy !== null}
+          />
+        </View>
+      </View>
+
+      {!hasName && (
+        <Text style={styles.hintText}>
+          Enter a nickname to create or join a game.
+        </Text>
+      )}
+
+      {busy && (
+        <ActivityIndicator
+          style={styles.spinner}
+          color={theme.colors.rouge[100]}
+        />
+      )}
+
+      {!!error && <Text style={styles.errorText}>{error}</Text>}
+    </>
+  );
+
   return (
     <ScreenContainer
       scroll
+      wide
       scrollRef={scrollRef}
       style={styles.container}
-      contentStyle={styles.scrollContent}
+      contentStyle={[styles.scrollContent, isWide && styles.scrollContentWide]}
       keyboardShouldPersistTaps="handled"
     >
-        <View style={styles.headerRow}>
-          <View style={styles.backButtonWrapper}>
-            <Button
-              variant="light"
-              tone="rouge"
-              size="sm"
-              title="Back"
-              onPress={onBack}
-            />
-          </View>
+      <View style={[styles.headerRow, isWide && styles.headerRowWide]}>
+        <View style={styles.backButtonWrapper}>
+          <Button
+            variant="light"
+            tone="rouge"
+            size="sm"
+            title="Back"
+            onPress={onBack}
+          />
         </View>
-
-        <Text style={[theme.typography.headingLg, styles.title]}>
+        <Text
+          style={[
+            theme.typography.headingLg,
+            styles.title,
+            isWide && styles.titleWide,
+          ]}
+        >
           Play online
         </Text>
+      </View>
 
-        <ProfileForm profile={profile} onChange={setProfile} />
-
-        {/* Créer une partie */}
-        <View style={styles.section}>
-          <Button
-            title="Create a game"
-            variant="solid"
-            tone="green"
-            size="lg"
-            onPress={handleCreate}
-            disabled={!hasName || busy !== null}
-          />
-        </View>
-
-        {/* Rejoindre une partie */}
-        <Text style={[theme.typography.headingSm, styles.orText]}>
-          or join a friend&apos;s game
-        </Text>
-
-        <View style={styles.joinRow}>
-          <TextInput
-            value={code}
-            onChangeText={(text) => setCode(normalizeCode(text))}
-            placeholder="CODE"
-            placeholderTextColor={theme.colors.rouge[300]}
-            style={styles.codeInput}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={4}
-            onSubmitEditing={() => canJoin && handleJoin()}
-          />
-          <View style={styles.joinButtonWrapper}>
-            <Button
-              title="Join"
-              variant="solid"
-              tone="blue"
-              size="lg"
-              onPress={handleJoin}
-              disabled={!canJoin || busy !== null}
-            />
+      {isWide ? (
+        <View style={styles.columns}>
+          <View style={styles.column}>
+            <ProfileForm profile={profile} onChange={setProfile} />
           </View>
+          <View style={styles.column}>{actions}</View>
         </View>
-
-        {!hasName && (
-          <Text style={styles.hintText}>
-            Enter a nickname to create or join a game.
-          </Text>
-        )}
-
-        {busy && (
-          <ActivityIndicator
-            style={styles.spinner}
-            color={theme.colors.rouge[100]}
-          />
-        )}
-
-        {!!error && <Text style={styles.errorText}>{error}</Text>}
+      ) : (
+        <>
+          <ProfileForm profile={profile} onChange={setProfile} />
+          <View style={styles.section}>{actions}</View>
+        </>
+      )}
     </ScreenContainer>
   );
 }
@@ -188,8 +221,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 24,
   },
+  // Grand écran : bloc moins large que les écrans de jeu, centré verticalement
+  scrollContentWide: {
+    maxWidth: 960,
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
   headerRow: {
     marginBottom: 16,
+  },
+  headerRowWide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 24,
+    marginBottom: 24,
+  },
+  titleWide: {
+    marginTop: 0,
+    marginBottom: 0,
+  },
+  columns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 48,
+  },
+  column: {
+    flex: 1,
+    minWidth: 0,
+  },
+  sectionTitle: {
+    color: theme.colors.rouge[100],
+    marginBottom: 12,
+  },
+  sectionTitleSpaced: {
+    marginTop: 32,
   },
   backButtonWrapper: {
     width: 120,
@@ -197,10 +263,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: theme.colors.rouge[100],
-    marginBottom: 24,
+    marginTop: 16,
+    marginBottom: 8,
   },
   section: {
-    marginTop: 24,
+    marginTop: 20,
   },
   orText: {
     color: theme.colors.rouge[100],

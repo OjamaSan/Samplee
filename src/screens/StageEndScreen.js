@@ -5,7 +5,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { ScreenContainer } from '@/src/components/ScreenContainer';
 import { Button } from '@/src/components/Button';
 import { theme } from '@/src/theme/theme';
-import { STAGES } from '@/src/data/stages';
+import { getStageById } from '@/src/data/stages';
 import { getStageTheme } from '@/src/theme/stageTheme';
 
 /**
@@ -15,11 +15,8 @@ import { getStageTheme } from '@/src/theme/stageTheme';
  *    on affiche un message d'attente au lieu du bouton.
  */
 export function StageEndScreen({ stageId, onSeeAnswers }) {
-  const stage = STAGES.find((s) => s.id === stageId);
-
-  const stageLabel = stage
-    ? `${stage.title}\n(${stage.periodLabel})`
-    : 'this stage';
+  const stage = getStageById(stageId);
+  const stageLabel = stage ? stage.title : 'this stage';
 
   const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family;

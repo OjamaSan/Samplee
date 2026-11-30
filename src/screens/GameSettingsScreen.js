@@ -1,6 +1,7 @@
 // src/screens/GameSettingsScreen.js
 //
 // Réglages de la partie, choisis par l'hôte avant de commencer :
+//  - nombre de questions par stage
 //  - limite de temps pour répondre (facultative, en secondes)
 //  - rôle de l'hôte (parties en ligne) : joueur ou maître du jeu
 // Utilisé en local (avant le choix du stage) et en ligne (avant de créer
@@ -21,6 +22,7 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import {
   clampTimeLimit,
   normalizeSettings,
+  STAGE_LENGTHS,
   TIME_LIMIT_DEFAULT,
   TIME_LIMIT_MAX,
   TIME_LIMIT_MIN,
@@ -65,6 +67,7 @@ export function GameSettingsScreen({
     String(initial.timeLimit ?? TIME_LIMIT_DEFAULT)
   );
   const [hostRole, setHostRole] = useState(initial.hostRole);
+  const [stageLength, setStageLength] = useState(initial.stageLength);
 
   const seconds = Number(secondsText);
   const secondsValid =
@@ -82,6 +85,7 @@ export function GameSettingsScreen({
     onConfirm?.(
       normalizeSettings({
         timeLimit: timeLimitOn ? clampTimeLimit(secondsText) : null,
+        stageLength,
         hostRole,
       })
     );
@@ -108,6 +112,22 @@ export function GameSettingsScreen({
       <Text style={[theme.typography.headingLg, styles.title]}>
         Game settings
       </Text>
+
+      {/* Durée du stage */}
+      <View style={styles.card}>
+        <Text style={[theme.typography.headingSm, styles.cardTitle]}>
+          Stage length
+        </Text>
+        <Text style={styles.cardText}>
+          Questions per stage (fewer if the stage has fewer tracks).
+        </Text>
+        <SegmentedControl
+          options={STAGE_LENGTHS.map((n) => ({ id: n, title: String(n) }))}
+          value={stageLength}
+          onChange={setStageLength}
+          label="Stage length"
+        />
+      </View>
 
       {/* Limite de temps */}
       <View style={styles.card}>
@@ -154,7 +174,7 @@ export function GameSettingsScreen({
             </View>
             <Text style={styles.hintText}>
               Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
-              starts when the sample is played for the first time.
+              starts once the sample has been played to the end.
             </Text>
           </View>
         )}
@@ -214,6 +234,30 @@ export function GameSettingsScreen({
 
 export default GameSettingsScreen;
 
+// Choix unique parmi quelques options, présentées côte à côte
+function SegmentedControl({ options, value, onChange, label }) {
+  return (
+    <View style={styles.segmented} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option) => {
+        const selected = option.id === value;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onChange(option.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            style={[styles.segment, selected && styles.segmentSelected]}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
+              {option.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.colors.rouge[500],
@@ -243,6 +287,30 @@ const styles = StyleSheet.create({
   cardText: {
     ...theme.typography.bodySmCondensed,
     color: theme.colors.rouge[900],
+  },
+  segmented: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  segment: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: theme.colors.rouge[300],
+  },
+  segmentSelected: {
+    borderColor: theme.colors.rouge[700],
+    backgroundColor: theme.colors.rouge[700],
+  },
+  segmentText: {
+    ...theme.typography.bodyMd,
+    color: theme.colors.rouge[700],
+  },
+  segmentTextSelected: {
+    color: theme.colors.rouge[100],
   },
   switchRow: {
     flexDirection: 'row',

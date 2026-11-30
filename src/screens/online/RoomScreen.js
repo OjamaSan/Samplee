@@ -26,10 +26,10 @@ import {
   endGame,
   getCompetitors,
   getCorrectionQuestion,
+  getLastRoundDifficulty,
   getCurrentQuestion,
   getPlayerList,
   getRoomSettings,
-  getStageQuestions,
   joinRoom,
   leaveRoom,
   MAX_PLAYERS,
@@ -194,8 +194,11 @@ export function RoomScreen({ code, onExit }) {
         return (
           <StageSelectScreen
             onBack={() => setPhase(code, 'lobby')}
-            isStagePlayable={(stageId) => getStageQuestions(stageId).length > 0}
-            onPlay={(stage) => startStage(code, stage.id)}
+            stageLength={settings.stageLength}
+            initialDifficulty={getLastRoundDifficulty(room)}
+            onPlay={(stage, difficulty) =>
+              startStage(code, room, stage.id, difficulty)
+            }
           />
         );
       }
@@ -259,7 +262,7 @@ export function RoomScreen({ code, onExit }) {
         <StageScoreScreen
           stageId={room.stageId}
           players={competitors}
-          scores={computeScores(room, competitors, room.stageId)}
+          scores={computeScores(room, competitors, room.roundId)}
           onNextStage={isHost ? () => setPhase(code, 'stageSelect') : undefined}
           onEndGame={isHost ? () => setPhase(code, 'gameEnd') : undefined}
         />
@@ -328,6 +331,8 @@ export function RoomScreen({ code, onExit }) {
             : 'Your score stays in the ranking. You can come back with the game link.'
         }
         confirmLabel={isHost ? 'End game' : 'Leave'}
+        // Rester dans la partie est l'action mise en avant
+        primary="cancel"
         onConfirm={handleQuitGame}
         onCancel={() => setConfirmQuit(false)}
         busy={quitting}

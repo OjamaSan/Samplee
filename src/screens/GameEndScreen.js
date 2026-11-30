@@ -1,7 +1,7 @@
 // src/screens/GameEndScreen.js
 
-import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
-import { getAllResults } from '@/src/data/roundResultsStore';
+import { getAllRounds, getQuestionResults } from '@/src/data/roundResultsStore';
+import { getRoundQuestions } from '@/src/lib/rounds';
 import {
   computeScoreForPlayer
 } from '@/src/lib/checkAnswer';
@@ -150,23 +150,17 @@ export default GameEndScreen;
 
 // Total de chaque joueur sur toutes les manches de la partie locale
 function computeLocalGameScores(players) {
-  const allResults = getAllResults(); // { [stageId]: { [questionId]: { answersByPlayer } } }
-
   const scores = {};
   players.forEach((p) => {
     scores[p.id] = 0;
   });
 
-  Object.keys(allResults).forEach((stageId) => {
-    const questions = QUESTIONS_BY_STAGE[stageId] || [];
-    const stageResults = allResults[stageId];
-
-    questions.forEach((q) => {
-      const res = stageResults?.[q.id];
-      if (!res) return;
+  getAllRounds().forEach((round) => {
+    getRoundQuestions(round).forEach((q) => {
+      const answersByPlayer = getQuestionResults(round.id, q.id);
+      if (!answersByPlayer) return;
       players.forEach((p) => {
-        const ans = res.answersByPlayer?.[p.id];
-        scores[p.id] += computeScoreForPlayer(ans, q);
+        scores[p.id] += computeScoreForPlayer(answersByPlayer[p.id], q);
       });
     });
   });

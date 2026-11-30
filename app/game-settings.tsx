@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import GameSettingsScreen from '@/src/screens/GameSettingsScreen';
 import { usePlayers } from '@/src/context/PlayersContext';
+import { resetAllResults } from '@/src/data/roundResultsStore';
 
 const GameSettingsScreenAny = GameSettingsScreen as any;
 
@@ -25,6 +26,8 @@ export default function GameSettingsRoute() {
         }}
         onConfirm={(next: any) => {
           setSettings(next);
+          // Nouvelle partie : on repart sans aucune manche jouée
+          resetAllResults();
           router.push('/stage-select');
         }}
       />

@@ -17,7 +17,11 @@ import { Spacer, TwoColumns } from '@/src/components/TwoColumns';
 import { useLayout } from '@/src/lib/useLayout';
 import { Button } from '@/src/components/Button';
 import { SamplePlayButton } from '@/src/components/SamplePlayButton';
-import { usePlaybackProgress, useSamplePlayer } from '@/src/lib/samplePlayback';
+import {
+  usePlaybackProgress,
+  useSamplePlayedToEnd,
+  useSamplePlayer,
+} from '@/src/lib/samplePlayback';
 import { theme } from '@/src/theme/theme';
 import { usePlayers } from '@/src/context/PlayersContext';
 import { AVATARS } from '@/src/data/avatars';
@@ -32,17 +36,21 @@ function getAvatarSource(avatarId) {
 
 /**
  * Props attendues :
+ * - stageId : stage joué (couleurs de l'écran)
  * - question: {
  *     id: string,
- *     stageId: string,
  *     title: string,
  *     coverSource: ImageSource,
  *     audioSource: any,
  *   }
+ * - questionNumber, questionCount : position dans la manche (1/5…)
  * - onNext: ({ questionId, answersByPlayer }) => void
  */
 export function SampleQuestionScreen({
+  stageId,
   question,
+  questionNumber,
+  questionCount,
   onNext,
   nextLabel = 'Next question',
 }) {
@@ -53,7 +61,7 @@ export function SampleQuestionScreen({
   const isSolo = players.length === 1;
 
   // ------- THEME DU STAGE -------
-  const stageTheme = getStageTheme(question.stageId);
+  const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family; // 'turquoise', 'blue', etc.
 
   // ------- AUDIO : lecture depuis le début / stop -------
@@ -98,13 +106,14 @@ export function SampleQuestionScreen({
     setActivePlayerId(players.length === 1 ? players[0].id : null);
   }, [question?.id, players]);
 
-  // ------- LIMITE DE TEMPS : démarre à la première lecture -------
+  // ------- LIMITE DE TEMPS : démarre quand l'extrait a été lu jusqu'au bout -------
+  const firstPlaybackEnded = useSamplePlayedToEnd(sample);
   const [timerStartedAt, setTimerStartedAt] = useState(null);
   useEffect(() => {
-    if (timeLimit != null && sample.isPlaying && timerStartedAt == null) {
+    if (timeLimit != null && firstPlaybackEnded && timerStartedAt == null) {
       setTimerStartedAt(Date.now());
     }
-  }, [timeLimit, sample.isPlaying, timerStartedAt]);
+  }, [timeLimit, firstPlaybackEnded, timerStartedAt]);
   const countdown = useCountdown(
     timerStartedAt != null ? timerStartedAt + timeLimit * 1000 : null
   );
@@ -364,7 +373,11 @@ export function SampleQuestionScreen({
             title={question.title}
             coverSource={question.coverSource}
             color={stageTheme.primaryText}
-            label="Original sample"
+            label={
+              questionCount
+                ? `${questionNumber}/${questionCount} · Original sample`
+                : 'Original sample'
+            }
           >
             <SamplePlayButton
               tone={tone}

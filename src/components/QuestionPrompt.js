@@ -37,7 +37,7 @@ export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
       </View>
       {timeLimit != null && !countdown.started && (
         <Text style={[styles.hint, { color: stageTheme.primaryText }]}>
-          The countdown starts with the sample.
+          The countdown starts once the sample has played to the end.
         </Text>
       )}
     </View>

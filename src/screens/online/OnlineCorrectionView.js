@@ -18,7 +18,7 @@ import { getAnswerResult } from '../../lib/checkAnswer';
 import { useAutoPlayOnce, useSamplePlayer } from '../../lib/samplePlayback';
 import {
   getAnswersFor,
-  getStageQuestions,
+  getRoomRoundQuestions,
   goToNextCorrection,
   updateCorrection,
 } from '../../online/roomApi';
@@ -27,11 +27,11 @@ import { getStageTheme } from '../../theme/stageTheme';
 import { theme } from '../../theme/theme';
 
 export function OnlineCorrectionView({ code, room, uid, isHost, players, question }) {
-  const stageTheme = getStageTheme(question.stageId);
+  const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
   const { isWide } = useLayout();
 
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const questionNumber = (room.correctionIndex ?? 0) + 1;
   const isLast = questionNumber >= questions.length;
 

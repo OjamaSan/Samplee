@@ -1,53 +1,40 @@
-// app/correction/[stageId]/[questionIndex].tsx
+// app/correction/[roundId]/[questionIndex].tsx
 
 import React from 'react';
 import { Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import CorrectionQuestionScreen from '@/src/screens/CorrectionQuestionScreen';
-import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
-import { getQuestionResults } from '@/src/data/roundResultsStore';
+import { getQuestionResults, getRound } from '@/src/data/roundResultsStore';
 import { isPerQuestionCorrection } from '@/src/config/gameConfig';
-
-type StageId = keyof typeof QUESTIONS_BY_STAGE;
+import { getRoundQuestions } from '@/src/lib/rounds';
 
 export default function CorrectionRoute() {
   const router = useRouter();
   const params = useLocalSearchParams<{
-    stageId?: string;
+    roundId?: string;
     questionIndex?: string;
   }>();
 
-  const rawStageId = params.stageId;
-  const rawQuestionIndex = params.questionIndex ?? '0';
+  const roundId = params.roundId ?? '';
+  const round = getRound(roundId);
+  const questions = getRoundQuestions(round);
 
-  if (!rawStageId) {
-    return <Text>Missing stageId</Text>;
+  if (!round || !questions.length) {
+    return <Text>This game is no longer available.</Text>;
   }
 
-  const stageId = rawStageId as StageId;
-  const questions = QUESTIONS_BY_STAGE[stageId];
-
-  if (!questions) {
-    return <Text>Unknown stage: {rawStageId}</Text>;
-  }
-
-  const index = Number(rawQuestionIndex);
+  const index = Number(params.questionIndex ?? '0');
   if (Number.isNaN(index) || index < 0 || index >= questions.length) {
-    return (
-      <Text>
-        Unknown correction index {rawQuestionIndex} for stage {rawStageId}
-      </Text>
-    );
+    return <Text>Unknown correction: {params.questionIndex}</Text>;
   }
 
   const question = questions[index];
-  const stored = getQuestionResults(rawStageId, question.id);
+  const answersByPlayer = getQuestionResults(roundId, question.id);
 
-  if (!stored) {
+  if (!answersByPlayer) {
     return <Text>No answers found for this question.</Text>;
   }
 
-  const answersByPlayer = stored.answersByPlayer;
   const isLast = index + 1 >= questions.length;
 
   const handleNext = () => {
@@ -55,18 +42,15 @@ export default function CorrectionRoute() {
       router.replace({
         // correction par question : on retourne jouer la question suivante
         pathname: isPerQuestionCorrection()
-          ? '/round/[stageId]/[questionIndex]'
-          : '/correction/[stageId]/[questionIndex]',
-        params: {
-          stageId: rawStageId,
-          questionIndex: String(index + 1),
-        },
+          ? '/round/[roundId]/[questionIndex]'
+          : '/correction/[roundId]/[questionIndex]',
+        params: { roundId, questionIndex: String(index + 1) },
       });
     } else {
       // dernière correction → écran des scores du stage
       router.replace({
-        pathname: '/stage-score/[stageId]',
-        params: { stageId: rawStageId },
+        pathname: '/stage-score/[roundId]',
+        params: { roundId },
       });
     }
   };
@@ -74,6 +58,7 @@ export default function CorrectionRoute() {
   return (
     <CorrectionQuestionScreen
       key={question.id}
+      stageId={round.stageId}
       question={question}
       answersByPlayer={answersByPlayer}
       nextLabel={isLast ? 'See scores' : 'Next question'}

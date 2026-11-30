@@ -3,13 +3,18 @@
 // Salle d'attente : code de la partie, lien à partager, joueurs qui
 // arrivent en direct, réglages de la partie. Seul l'hôte peut modifier
 // les réglages et lancer la partie.
+//  - mobile : code et QR côte à côte, puis joueurs et réglages ; le bouton
+//    de lancement (ou le message d'attente) reste visible en bas de l'écran
+//  - grand écran : partage à gauche ; joueurs, réglages et lancement à
+//    droite, centrés verticalement
 
 import React, { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
 import { QRCodeView } from '../../components/QRCodeView';
 import { ScreenContainer } from '../../components/ScreenContainer';
+import { useLayout } from '../../lib/useLayout';
 import { kickPlayer, MAX_PLAYERS, MIN_PLAYERS } from '../../online/roomApi';
 import { copyRoomLink, getRoomLink, shareRoom } from '../../online/share';
 import { theme } from '../../theme/theme';
@@ -30,6 +35,7 @@ export function LobbyView({
   onStart,
   onLeave,
 }) {
+  const { isWide } = useLayout();
   const [shareFeedback, setShareFeedback] = useState('');
 
   const connectedCount = players.filter((p) => p.isConnected).length;
@@ -48,146 +54,203 @@ export function LobbyView({
     setShareFeedback(ok ? 'Link copied!' : 'Could not copy the link.');
   };
 
-  return (
-    <ScreenContainer
-      scroll
-      style={styles.container}
-      contentStyle={styles.scrollContent}
-    >
-        <View style={styles.headerRow}>
-          <View style={styles.leaveButtonWrapper}>
-            <Button
-              variant="light"
-              tone="rouge"
-              size="sm"
-              title="Leave"
-              onPress={onLeave}
-            />
-          </View>
-        </View>
+  // ------- Partage : code, QR, lien -------
+  const shareButtons = (
+    <View style={[styles.shareButtons, isWide && styles.shareButtonsWide]}>
+      <Button
+        variant="light"
+        tone="rouge"
+        size="sm"
+        title="Share"
+        onPress={handleShare}
+        style={isWide ? styles.shareButtonWide : null}
+      />
+      <Button
+        variant="light"
+        tone="rouge"
+        size="sm"
+        title="Copy link"
+        onPress={handleCopy}
+        style={isWide ? styles.shareButtonWide : null}
+      />
+    </View>
+  );
 
-        {/* Code de la partie */}
-        <Text style={[theme.typography.headingSm, styles.codeLabel]}>
-          Game code
-        </Text>
-        <Text style={styles.code}>{code}</Text>
+  const qr = (size) => (
+    <View style={styles.qrWrapper}>
+      <QRCodeView value={link} size={size} color={theme.colors.rouge[900]} />
+      <Text style={styles.qrHint}>Scan to join</Text>
+    </View>
+  );
 
-        {/* QR code : les autres joueurs flashent pour rejoindre */}
-        <View style={styles.qrWrapper}>
-          <QRCodeView value={link} size={180} color={theme.colors.rouge[900]} />
-          <Text style={styles.qrHint}>Scan to join</Text>
-        </View>
-
-        <Text style={styles.linkText}>{link}</Text>
-
-        <View style={styles.shareRow}>
-          <Button
-            variant="light"
-            tone="rouge"
-            size="sm"
-            title="Share"
-            onPress={handleShare}
-            style={styles.shareButton}
-          />
-          <Button
-            variant="light"
-            tone="rouge"
-            size="sm"
-            title="Copy link"
-            onPress={handleCopy}
-            style={styles.shareButton}
-          />
-        </View>
-        {!!shareFeedback && (
-          <Text style={styles.feedbackText}>{shareFeedback}</Text>
-        )}
-
-        {/* Joueurs */}
-        <View style={styles.card}>
-          <Text style={[theme.typography.bodyMd, styles.cardTitle]}>
-            Players {competitors.length}/{MAX_PLAYERS}
+  const shareBlock = isWide ? (
+    <View style={styles.shareWide}>
+      <Text style={[theme.typography.headingSm, styles.codeLabel]}>Game code</Text>
+      <Text style={[styles.code, styles.codeWide]}>{code}</Text>
+      {qr(220)}
+      <Text style={styles.linkText}>{link}</Text>
+      {shareButtons}
+      {!!shareFeedback && <Text style={styles.feedbackText}>{shareFeedback}</Text>}
+    </View>
+  ) : (
+    <View>
+      <View style={styles.shareRow}>
+        {qr(120)}
+        <View style={styles.shareSide}>
+          <Text style={[theme.typography.headingSm, styles.codeLabel]}>Game code</Text>
+          <Text style={styles.code} adjustsFontSizeToFit numberOfLines={1}>
+            {code}
           </Text>
-
-          {players.map((player, index) => (
-            <View key={player.id}>
-              <OnlinePlayerRow
-                player={player}
-                isMe={player.id === uid}
-                right={
-                  isHost && player.id !== uid ? (
-                    <TouchableOpacity
-                      onPress={() => kickPlayer(code, player.id)}
-                      style={styles.kickButton}
-                      accessibilityLabel={`Remove ${player.name}`}
-                    >
-                      <Text style={styles.kickText}>✕</Text>
-                    </TouchableOpacity>
-                  ) : null
-                }
-              />
-              {index < players.length - 1 && <View style={styles.separator} />}
-            </View>
-          ))}
+          {shareButtons}
         </View>
+      </View>
+      <Text style={styles.linkText} numberOfLines={1}>
+        {link}
+      </Text>
+      {!!shareFeedback && <Text style={styles.feedbackText}>{shareFeedback}</Text>}
+    </View>
+  );
 
-        {/* Réglages (visibles par tous, modifiables par l'hôte) */}
-        <View style={[styles.card, styles.settingsCard]}>
-          <View style={styles.settingsTexts}>
-            <Text style={[theme.typography.bodyMd, styles.settingsTitle]}>
-              Settings
+  // ------- Joueurs -------
+  const playersCard = (
+    <View style={styles.card}>
+      <Text style={[theme.typography.bodyMd, styles.cardTitle]}>
+        Players {competitors.length}/{MAX_PLAYERS}
+      </Text>
+
+      {players.map((player, index) => (
+        <View key={player.id}>
+          <OnlinePlayerRow
+            player={player}
+            isMe={player.id === uid}
+            avatarSize={40}
+            right={
+              isHost && player.id !== uid ? (
+                <TouchableOpacity
+                  onPress={() => kickPlayer(code, player.id)}
+                  style={styles.kickButton}
+                  accessibilityLabel={`Remove ${player.name}`}
+                >
+                  <Text style={styles.kickText}>✕</Text>
+                </TouchableOpacity>
+              ) : null
+            }
+          />
+          {index < players.length - 1 && <View style={styles.separator} />}
+        </View>
+      ))}
+    </View>
+  );
+
+  // ------- Réglages (visibles par tous, modifiables par l'hôte) -------
+  const settingsCard = (
+    <View style={[styles.card, styles.settingsCard]}>
+      <View style={styles.settingsTexts}>
+        <Text style={[theme.typography.bodyMd, styles.settingsTitle]}>
+          Settings
+        </Text>
+        <Text style={styles.settingsLine}>
+          {`${settings.stageLength} questions per stage`}
+        </Text>
+        <Text style={styles.settingsLine}>
+          {settings.timeLimit != null
+            ? `Time limit: ${settings.timeLimit} seconds per question`
+            : 'No time limit'}
+        </Text>
+        <Text style={styles.settingsLine}>
+          {settings.hostRole === 'gameMaster'
+            ? 'Host: game master (does not answer)'
+            : 'Host: plays too'}
+        </Text>
+      </View>
+      {isHost && (
+        <Button
+          variant="solid"
+          tone="rouge"
+          size="sm"
+          title="Edit"
+          onPress={onEditSettings}
+          style={styles.editButton}
+        />
+      )}
+    </View>
+  );
+
+  // ------- Lancement (toujours visible) -------
+  const footer = (
+    <View style={styles.footer}>
+      {isHost ? (
+        <>
+          <Button
+            title="Start game"
+            variant="solid"
+            tone="green"
+            size="lg"
+            onPress={onStart}
+            disabled={!canStart}
+          />
+          {!canStart && (
+            <Text style={styles.hintText}>
+              Waiting for at least {MIN_PLAYERS} players…
             </Text>
-            <Text style={styles.settingsLine}>
-              {settings.timeLimit != null
-                ? `Time limit: ${settings.timeLimit} seconds per question`
-                : 'No time limit'}
-            </Text>
-            <Text style={styles.settingsLine}>
-              {settings.hostRole === 'gameMaster'
-                ? 'Host: game master (does not answer)'
-                : 'Host: plays too'}
-            </Text>
+          )}
+          {canStart && connectedCount < players.length && (
+            <Text style={styles.hintText}>Some players are offline.</Text>
+          )}
+        </>
+      ) : (
+        <Text style={[theme.typography.headingSm, styles.waitingText]}>
+          Waiting for the host to start the game…
+        </Text>
+      )}
+    </View>
+  );
+
+  const leaveButton = (
+    <View style={styles.leaveButtonWrapper}>
+      <Button variant="light" tone="rouge" size="sm" title="Leave" onPress={onLeave} />
+    </View>
+  );
+
+  if (isWide) {
+    return (
+      <ScreenContainer
+        wide
+        style={styles.container}
+        contentStyle={[styles.content, styles.contentWide]}
+      >
+        {leaveButton}
+        <View style={styles.columns}>
+          <View style={[styles.column, styles.columnCentered]}>{shareBlock}</View>
+          <View style={styles.column}>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={[styles.scrollContent, styles.scrollContentCentered]}
+              showsVerticalScrollIndicator={false}
+            >
+              {playersCard}
+              {settingsCard}
+              {footer}
+            </ScrollView>
           </View>
-          {isHost && (
-            <Button
-              variant="solid"
-              tone="rouge"
-              size="sm"
-              title="Edit"
-              onPress={onEditSettings}
-              style={styles.editButton}
-            />
-          )}
         </View>
+      </ScreenContainer>
+    );
+  }
 
-        {/* Lancement */}
-        <View style={styles.footer}>
-          {isHost ? (
-            <>
-              <Button
-                title="Start game"
-                variant="solid"
-                tone="green"
-                size="lg"
-                onPress={onStart}
-                disabled={!canStart}
-              />
-              {!canStart && (
-                <Text style={styles.hintText}>
-                  Waiting for at least {MIN_PLAYERS} players…
-                </Text>
-              )}
-              {canStart && connectedCount < players.length && (
-                <Text style={styles.hintText}>
-                  Some players are offline.
-                </Text>
-              )}
-            </>
-          ) : (
-            <Text style={[theme.typography.headingSm, styles.waitingText]}>
-              Waiting for the host to start the game…
-            </Text>
-          )}
-        </View>
+  return (
+    <ScreenContainer style={styles.container} contentStyle={styles.content}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {leaveButton}
+        {shareBlock}
+        {playersCard}
+        {settingsCard}
+      </ScrollView>
+      {footer}
     </ScreenContainer>
   );
 }
@@ -198,72 +261,139 @@ const styles = StyleSheet.create({
   container: {
     backgroundColor: theme.colors.rouge[500],
   },
-  scrollContent: {
+  content: {
     paddingHorizontal: 24,
-    paddingVertical: 24,
+    paddingTop: 20,
+    paddingBottom: 16,
   },
-  headerRow: {
-    marginBottom: 8,
+  contentWide: {
+    maxWidth: 1000,
+    paddingHorizontal: 32,
+    paddingBottom: 24,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    gap: 16,
+    paddingBottom: 8,
+  },
+  scrollContentCentered: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   leaveButtonWrapper: {
     width: 120,
     alignSelf: 'flex-start',
   },
+  columns: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 48,
+    marginTop: 16,
+    minHeight: 0,
+  },
+  column: {
+    flex: 1,
+    minWidth: 0,
+  },
+  columnCentered: {
+    justifyContent: 'center',
+  },
+
+  // Partage
+  shareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  shareSide: {
+    flex: 1,
+    minWidth: 0,
+  },
+  shareWide: {
+    alignItems: 'center',
+  },
   codeLabel: {
     color: theme.colors.rouge[100],
-    textAlign: 'center',
   },
   code: {
     ...theme.typography.headingLg,
-    fontSize: 64,
-    lineHeight: 76,
-    letterSpacing: 12,
+    fontSize: 44,
+    lineHeight: 54,
+    letterSpacing: 6,
     color: theme.colors.rouge[100],
-    textAlign: 'center',
+    marginBottom: 4,
+  },
+  codeWide: {
+    fontSize: 72,
+    lineHeight: 84,
+    letterSpacing: 14,
+    marginBottom: 12,
+  },
+  shareButtons: {
+    gap: 8,
+  },
+  shareButtonsWide: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  shareButtonWide: {
+    width: 150,
   },
   linkText: {
     ...theme.typography.bodySmCondensed,
     color: theme.colors.rouge[200],
+    marginTop: 8,
+    marginBottom: 8,
     textAlign: 'center',
-    marginBottom: 12,
   },
   qrWrapper: {
-    alignSelf: 'center',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
-    padding: 10,
-    paddingBottom: 8,
-    marginBottom: 12,
+    padding: 8,
+    paddingBottom: 6,
   },
   qrHint: {
     ...theme.typography.bodySmCondensed,
     color: theme.colors.rouge[700],
-    marginTop: 4,
-  },
-  shareRow: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    gap: 12,
-  },
-  shareButton: {
-    width: 140,
+    marginTop: 2,
   },
   feedbackText: {
     ...theme.typography.bodySmCondensed,
     color: theme.colors.rouge[100],
     textAlign: 'center',
-    marginTop: 4,
   },
+
+  // Cartes joueurs et réglages
   card: {
     backgroundColor: theme.colors.rouge[100],
     borderRadius: 16,
-    padding: 16,
-    marginTop: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   cardTitle: {
     color: theme.colors.rouge[700],
-    marginBottom: 12,
+    marginBottom: 10,
+  },
+  separator: {
+    height: 2,
+    backgroundColor: theme.colors.rouge[200],
+    marginVertical: 8,
+  },
+  kickButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.rouge[500],
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  kickText: {
+    color: theme.colors.rouge[100],
+    fontSize: 14,
   },
   settingsCard: {
     flexDirection: 'row',
@@ -284,26 +414,10 @@ const styles = StyleSheet.create({
   editButton: {
     width: 90,
   },
-  separator: {
-    height: 2,
-    backgroundColor: theme.colors.rouge[300],
-    marginVertical: 12,
-  },
-  kickButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: theme.colors.rouge[500],
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  kickText: {
-    color: theme.colors.rouge[100],
-    fontSize: 14,
-  },
+
+  // Lancement
   footer: {
-    marginTop: 24,
+    paddingTop: 12,
   },
   hintText: {
     ...theme.typography.bodySmCondensed,

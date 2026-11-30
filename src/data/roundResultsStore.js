@@ -1,69 +1,43 @@
 // src/data/roundResultsStore.js
+//
+// Manches et réponses de la partie locale en cours (en mémoire).
+// rounds[roundId] = { id, stageId, difficulty, questionIds,
+//                     results: { [questionId]: answersByPlayer } }
 
-// results[stageId][questionId] = { questionIndex, answersByPlayer }
-const results = {};
+let rounds = {};
 
-/**
- * Appelé à chaque fin de question (depuis la route round).
- */
-export function saveQuestionResults(
-  stageId,
-  questionId,
-  questionIndex,
-  answersByPlayer
-) {
-  if (!results[stageId]) {
-    results[stageId] = {};
-  }
-
-  results[stageId][questionId] = {
-    questionIndex,
-    answersByPlayer,
-  };
+/** Démarre une manche (voir lib/rounds.js createRound). */
+export function startRound(round) {
+  rounds[round.id] = { ...round, results: {} };
 }
 
-/**
- * Récupère les réponses d'une question pour un stage donné.
- */
-export function getQuestionResults(stageId, questionId) {
-  return results[stageId]?.[questionId] ?? null;
+export function getRound(roundId) {
+  return rounds[roundId] ?? null;
 }
 
-/**
- * Toutes les questions jouées pour un stage.
- * Retourne un objet : { questionId: { questionIndex, answersByPlayer } }
- */
-export function getStageResults(stageId) {
-  return results[stageId] ?? {};
+/** Difficulté de la dernière manche lancée (pour pré-sélectionner la suivante). */
+export function getLastDifficulty() {
+  return Object.values(rounds).at(-1)?.difficulty ?? null;
 }
 
-/**
- * Tous les résultats de la partie.
- * Structure : { [stageId]: { [questionId]: { questionIndex, answersByPlayer } } }
- */
-export function getAllResults() {
-  return results;
+/** Toutes les manches jouées pendant la partie. */
+export function getAllRounds() {
+  return Object.values(rounds);
 }
 
-/**
- * Liste les stages déjà joués pendant cette partie.
- */
-export function getPlayedStageIds() {
-  return Object.keys(results);
+/** Appelé à chaque fin de question (depuis la route round). */
+export function saveQuestionResults(roundId, questionId, answersByPlayer) {
+  const round = rounds[roundId];
+  if (!round) return;
+  round.results[questionId] = answersByPlayer;
 }
 
-/**
- * Reset complet des résultats (nouvelle partie).
- */
+/** Réponses des joueurs à une question d'une manche, ou null. */
+export function getQuestionResults(roundId, questionId) {
+  return rounds[roundId]?.results?.[questionId] ?? null;
+}
+
+/** Nouvelle partie : on oublie toutes les manches. */
 export function resetAllResults() {
-  Object.keys(results).forEach((stageId) => {
-    delete results[stageId];
-  });
-}
-
-/**
- * Reset d’un stage (si on le rejoue).
- */
-export function resetStageResults(stageId) {
-  delete results[stageId];
+  rounds = {};
 }

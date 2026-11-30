@@ -28,8 +28,9 @@ function getAvatarSource(avatarId) {
 
 /**
  * Props:
+ *  - stageId : stage joué (couleurs de l'écran)
  *  - question : {
- *      id, stageId, title, coverSource,
+ *      id, title, coverSource,
  *      answerTitle, answerCoverSource,
  *      correctionAudioSource, correctionSteps, correctAnswer
  *    }
@@ -37,6 +38,7 @@ function getAvatarSource(avatarId) {
  *  - onNext: () => void
  */
 export function CorrectionQuestionScreen({
+  stageId,
   question,
   answersByPlayer,
   onNext,
@@ -46,7 +48,7 @@ export function CorrectionQuestionScreen({
   const { isWide } = useLayout();
 
   // thème du stage
-  const stageTheme = getStageTheme(question.stageId);
+  const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family;
 
   // audio de correction

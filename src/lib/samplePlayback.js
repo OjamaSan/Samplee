@@ -4,7 +4,7 @@
 // en local comme en ligne).
 
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing } from 'react-native';
 
 /**
@@ -43,6 +43,40 @@ export function useSamplePlayer(source) {
     play,
     stop,
   };
+}
+
+/**
+ * Vrai dès que l'extrait a été lu une fois jusqu'au bout. Une lecture
+ * interrompue (bouton stop) ne compte pas. Sert à lancer le compte à
+ * rebours des questions.
+ *  - player : retour de useSamplePlayer
+ */
+export function useSamplePlayedToEnd(player) {
+  const [done, setDone] = useState(false);
+  const wasPlayingRef = useRef(false);
+  const { didJustFinish, currentTime } = player.status;
+  const { isPlaying, duration } = player;
+
+  useEffect(() => {
+    if (done) return;
+    if (didJustFinish) {
+      setDone(true);
+      return;
+    }
+    // Filet de sécurité si la fin n'est pas signalée : une lecture qui
+    // s'arrête à moins d'une demi-seconde de la fin compte aussi.
+    if (
+      wasPlayingRef.current &&
+      !isPlaying &&
+      duration > 0 &&
+      currentTime >= duration - 0.5
+    ) {
+      setDone(true);
+    }
+    wasPlayingRef.current = isPlaying;
+  }, [done, didJustFinish, isPlaying, currentTime, duration]);
+
+  return done;
 }
 
 /**

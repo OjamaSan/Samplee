@@ -22,10 +22,10 @@
           }
         },
         "answers": {
-          "$stageId": {
+          "$roundId": {
             "$questionId": {
               "$uid": {
-                ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/phase').val() === 'question' && root.child('rooms/' + $code + '/stageId').val() === $stageId && root.child('rooms/' + $code + '/questionId').val() === $questionId && (!root.child('rooms/' + $code + '/settings/timeLimit').exists() || !root.child('rooms/' + $code + '/timer/startedAt').exists() || root.child('rooms/' + $code + '/timer/questionId').val() !== $questionId || now <= root.child('rooms/' + $code + '/timer/startedAt').val() + root.child('rooms/' + $code + '/settings/timeLimit').val() * 1000 + 3000)",
+                ".write": "auth != null && auth.uid === $uid && root.child('rooms/' + $code + '/phase').val() === 'question' && root.child('rooms/' + $code + '/roundId').val() === $roundId && root.child('rooms/' + $code + '/questionId').val() === $questionId && (!root.child('rooms/' + $code + '/settings/timeLimit').exists() || !root.child('rooms/' + $code + '/timer/startedAt').exists() || root.child('rooms/' + $code + '/timer/questionId').val() !== $questionId || now <= root.child('rooms/' + $code + '/timer/startedAt').val() + root.child('rooms/' + $code + '/settings/timeLimit').val() * 1000 + 3000)",
                 ".validate": "newData.hasChildren(['artist', 'song']) && newData.child('artist').isString() && newData.child('artist').val().length <= 100 && newData.child('song').isString() && newData.child('song').val().length <= 100"
               }
             }
@@ -38,6 +38,9 @@
           "timeLimit": {
             ".validate": "newData.isNumber() && newData.val() >= 5 && newData.val() <= 300"
           },
+          "stageLength": {
+            ".validate": "newData.val() === 5 || newData.val() === 10 || newData.val() === 15"
+          },
           "$other": {
             ".validate": false
           }
@@ -46,6 +49,17 @@
           ".validate": "newData.hasChildren(['questionId', 'startedAt'])",
           "startedAt": {
             ".validate": "newData.isNumber() && newData.val() <= now"
+          }
+        },
+        "rounds": {
+          "$roundId": {
+            ".validate": "newData.hasChildren(['stageId', 'questionIds'])",
+            "stageId": {
+              ".validate": "newData.isString()"
+            },
+            "difficulty": {
+              ".validate": "newData.val() === 'easy' || newData.val() === 'medium' || newData.val() === 'hard'"
+            }
           }
         }
       }
