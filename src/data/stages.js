@@ -1,103 +1,160 @@
 // src/data/stages.js
+//
+// Un stage est un filtre sur le pool de questions (par genre ou par
+// décennie) : ses questions sont tirées au hasard à chaque partie
+// (voir lib/drawQuestions.js). Deux familles, présentées dans deux
+// onglets séparés de l'écran de sélection. Le stage « Mix » (type 'all',
+// sans filtre) pioche dans tout le pool et apparaît en tête des deux
+// onglets.
 
-import { colors } from '../theme/colors';
+import { AVATARS } from './avatars';
+import { QUESTION_POOL } from './questions';
 
-// On se base sur les ids définis dans src/data/avatars.js
-// rnb_01 et rnb_02 → avatar_rnb_01.png / avatar_rnb_02.png
+/** Sous ce nombre de morceaux, un stage est affiché mais pas jouable. */
+export const MIN_STAGE_TRACKS = 3;
 
+export const STAGE_TYPES = [
+  { id: 'genre', title: 'Genres' },
+  { id: 'decade', title: 'Decades' },
+];
+
+// avatarIds : voir src/data/avatars.js
+// illustration : objet dessiné au fond de la carte (voir StageIllustration) :
+// appareil d'écoute de la décennie, ou instrument typique du genre
 export const STAGES = [
+  // ---------- Tout le pool (dans les deux onglets) ----------
   {
-    id: 'rnb_classics_1',
-    title: 'RnB 1',
-    periodLabel: '2003 - 2017',
-    questionCount: 5,
-    difficulty: 'easy', // valeur "brute" si tu veux switcher sur ça
-    difficultyLabel: 'Difficulty : easy',
+    id: 'mix',
+    type: 'all',
+    filter: {},
+    title: 'Mix',
+    // Couleur des écrans de jeu ; la carte, elle, reprend en bandes
+    // les couleurs de tous les autres stages (voir StageCard)
+    colorFamily: 'rouge',
+    avatarIds: AVATARS.map((a) => a.id),
+  },
 
-    // Famille de couleur du stage (turquoise)
+  // ---------- Par genre ----------
+  {
+    id: 'genre-rnb',
+    type: 'genre',
+    filter: { genre: 'rnb' },
+    title: 'RnB',
     colorFamily: 'turquoise',
-    colors: {
-      fill: colors.turquoise[500],   // fond du bloc
-      border: colors.turquoise[700], // contour 9px
-    },
-
-    // Référence aux avatars via leurs id (cf. AVATARS)
+    illustration: 'bass',
     avatarIds: ['rnb_01', 'rnb_02'],
   },
-
   {
-    id: 'hs_1',
-    title: 'House 1',
-    periodLabel: '1998 - 2022',
-    questionCount: 5,
-    difficulty: 'easy', // valeur "brute" si tu veux switcher sur ça
-    difficultyLabel: 'Difficulty : easy',
-
-    // Famille de couleur du stage (cobalt)
+    id: 'genre-house',
+    type: 'genre',
+    filter: { genre: 'house' },
+    title: 'House',
     colorFamily: 'cobalt',
-    colors: {
-      fill: colors.cobalt[500],   // fond du bloc
-      border: colors.cobalt[700], // contour 9px
-    },
-
-    // Référence aux avatars via leurs id (cf. AVATARS)
+    illustration: 'drumMachine',
     avatarIds: ['hs_01', 'hs_02'],
   },
-
   {
-    id: 'pop_1',
-    title: 'Pop 1',
-    periodLabel: '1997-2011',
-    questionCount: 5,
-    difficulty: 'easy', // valeur "brute" si tu veux switcher sur ça
-    difficultyLabel: 'Difficulty : easy',
-
-    // Famille de couleur du stage (cobalt)
+    id: 'genre-pop',
+    type: 'genre',
+    filter: { genre: 'pop' },
+    title: 'Pop',
     colorFamily: 'green',
-    colors: {
-      fill: colors.green[500],   // fond du bloc
-      border: colors.green[700], // contour 9px
-    },
-
-    // Référence aux avatars via leurs id (cf. AVATARS)
+    illustration: 'microphone',
     avatarIds: ['pop_01', 'pop_02'],
   },
-
   {
-    id: 'edm_1',
-    title: 'EDM 1',
-    periodLabel: '2004 - 2013',
-    questionCount: 5,
-    difficulty: 'easy', // valeur "brute" si tu veux switcher sur ça
-    difficultyLabel: 'Difficulty : easy',
-
-    // Famille de couleur du stage (cobalt)
+    id: 'genre-edm',
+    type: 'genre',
+    filter: { genre: 'edm' },
+    title: 'EDM',
     colorFamily: 'blue',
-    colors: {
-      fill: colors.blue[500],   // fond du bloc
-      border: colors.blue[700], // contour 9px
-    },
-
-    // Référence aux avatars via leurs id (cf. AVATARS)
+    illustration: 'synth',
     avatarIds: ['edm_01', 'edm_02'],
   },
-
   {
-    id: 'rap_1',
-    title: 'Rap 1',
-    periodLabel: '1990 - 2024',
-    questionCount: 5,
-    difficulty: 'easy', // valeur "brute" si tu veux switcher sur ça
-    difficultyLabel: 'Difficulty : easy',
-
-    // Famille de couleur du stage (cobalt)
+    id: 'genre-rap',
+    type: 'genre',
+    filter: { genre: 'rap' },
+    title: 'Rap',
     colorFamily: 'purple',
-    colors: {
-      fill: colors.purple[500],   // fond du bloc
-      border: colors.purple[700], // contour 9px
-    },
-
-    // Référence aux avatars via leurs id (cf. AVATARS)
+    illustration: 'sampler',
     avatarIds: ['rap_01', 'rap_02'],
   },
+
+  // ---------- Par décennie ----------
+  // Avatars des genres qui ont marqué la décennie
+  {
+    id: 'decade-1990s',
+    type: 'decade',
+    filter: { decade: '1990s' },
+    title: '90s',
+    colorFamily: 'purple',
+    illustration: 'boombox',
+    avatarIds: ['rap_01', 'hs_02'],
+  },
+  {
+    id: 'decade-2000s',
+    type: 'decade',
+    filter: { decade: '2000s' },
+    title: '2000s',
+    colorFamily: 'turquoise',
+    illustration: 'ipod',
+    avatarIds: ['rnb_01', 'pop_01'],
+  },
+  {
+    id: 'decade-2010s',
+    type: 'decade',
+    filter: { decade: '2010s' },
+    title: '2010s',
+    colorFamily: 'blue',
+    illustration: 'smartphone',
+    avatarIds: ['edm_01', 'pop_02'],
+  },
+  {
+    id: 'decade-2020s',
+    type: 'decade',
+    filter: { decade: '2020s' },
+    title: '2020s',
+    colorFamily: 'lime',
+    illustration: 'earbuds',
+    avatarIds: ['rap_02', 'hs_01'],
+  },
 ];
+
+/** Stages d'un onglet ('genre' | 'decade'), le Mix en tête. */
+export function getStagesOfType(type) {
+  return STAGES.filter((s) => s.type === type || s.type === 'all');
+}
+
+/** Couleurs de tous les stages thématiques (bandes de la carte Mix). */
+export function getThemedStageColors() {
+  return [
+    ...new Set(STAGES.filter((s) => s.type !== 'all').map((s) => s.colorFamily)),
+  ];
+}
+
+export function getStageById(stageId) {
+  return STAGES.find((s) => s.id === stageId) ?? null;
+}
+
+/** La question correspond-elle au filtre du stage ? */
+export function matchesStage(stage, question) {
+  return Object.entries(stage?.filter ?? {}).every(
+    ([key, value]) => question[key] === value
+  );
+}
+
+/** Questions du pool qui correspondent au stage. */
+export function getStagePool(stageOrId) {
+  const stage = typeof stageOrId === 'string' ? getStageById(stageOrId) : stageOrId;
+  if (!stage) return [];
+  return QUESTION_POOL.filter((q) => matchesStage(stage, q));
+}
+
+export function getStageTrackCount(stageOrId) {
+  return getStagePool(stageOrId).length;
+}
+
+export function isStagePlayable(stageOrId) {
+  return getStageTrackCount(stageOrId) >= MIN_STAGE_TRACKS;
+}

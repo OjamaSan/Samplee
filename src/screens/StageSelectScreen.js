@@ -15,9 +15,14 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { theme } from '../theme/theme';
+import {
+  DIFFICULTIES,
+  DIFFICULTY_PROFILES,
+  normalizeDifficulty,
+} from '../config/gameConfig';
 import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
-import { STAGES } from '../data/stages';
+import { getStagesOfType, isStagePlayable, STAGE_TYPES } from '../data/stages';
 import { useLayout } from '../lib/useLayout';
 import {
   STAGE_CARD_HEIGHT,
@@ -50,8 +55,108 @@ const CONTROLS_MAX_WIDTH = 500;
 
 const wrapIndex = (index, count) => ((index % count) + count) % count;
 
-export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
-  const count = STAGES.length;
+/**
+ * Sélection du stage : deux onglets (par genre, par décennie), chacun
+ * avec son carrousel, et la difficulté du stage à lancer.
+ *  - stageLength : nombre de questions choisi dans les réglages
+ *  - initialDifficulty : difficulté pré-sélectionnée (celle du stage
+ *    précédent de la partie)
+ *  - onPlay(stage, difficulty)
+ */
+export function StageSelectScreen({
+  onBack,
+  onPlay,
+  stageLength,
+  initialDifficulty,
+} = {}) {
+  const [type, setType] = useState(STAGE_TYPES[0].id);
+  const [difficulty, setDifficulty] = useState(() =>
+    normalizeDifficulty(initialDifficulty)
+  );
+  const stages = getStagesOfType(type);
+
+  const tabs = (
+    <View style={styles.tabsRow} accessibilityRole="tablist">
+      {STAGE_TYPES.map((t) => {
+        const selected = t.id === type;
+        return (
+          <Pressable
+            key={t.id}
+            onPress={() => setType(t.id)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            style={[styles.tab, selected && styles.tabSelected]}
+          >
+            <Text style={[styles.tabText, selected && styles.tabTextSelected]}>
+              {t.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  return (
+    <StagePicker
+      // Nouveau carrousel (revenu au premier stage) à chaque onglet
+      key={type}
+      stages={stages}
+      tabs={tabs}
+      difficultyPicker={
+        <DifficultyPicker value={difficulty} onChange={setDifficulty} />
+      }
+      onBack={onBack}
+      onPlay={(stage) => onPlay?.(stage, difficulty)}
+      stageLength={stageLength}
+    />
+  );
+}
+
+// Difficulté du stage à lancer : pondère le tirage de ses questions
+function DifficultyPicker({ value, onChange }) {
+  return (
+    <View style={styles.difficultyRow}>
+      <Text style={styles.difficultyLabel}>Difficulty</Text>
+      <View
+        style={styles.difficultyOptions}
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Difficulty"
+      >
+        {DIFFICULTIES.map((id) => {
+          const selected = id === value;
+          return (
+            <Pressable
+              key={id}
+              onPress={() => onChange(id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              style={[styles.difficultyOption, selected && styles.difficultyOptionSelected]}
+            >
+              <Text
+                style={[
+                  styles.difficultyText,
+                  selected && styles.difficultyTextSelected,
+                ]}
+              >
+                {DIFFICULTY_PROFILES[id].title}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function StagePicker({
+  stages,
+  tabs,
+  difficultyPicker,
+  onBack,
+  onPlay,
+  stageLength,
+}) {
+  const count = stages.length;
   const [currentIndex, setCurrentIndex] = useState(0);
   const { isWide } = useLayout();
 
@@ -122,7 +227,7 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
     })
   ).current;
 
-  if (!STAGES || STAGES.length === 0) {
+  if (!stages || stages.length === 0) {
     return (
       <ScreenContainer style={styles.container}>
         <Text style={[theme.typography.headingLg, styles.title]}>
@@ -135,12 +240,8 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
     );
   }
 
-  const currentStage = STAGES[currentIndex];
-
-  const isPlayable =
-    typeof isStagePlayable === 'function'
-      ? isStagePlayable(currentStage.id)
-      : true;
+  const currentStage = stages[currentIndex];
+  const isPlayable = isStagePlayable(currentStage);
 
   const handlePlay = () => {
     if (!isPlayable) return;
@@ -180,6 +281,7 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
           </Text>
         </View>
       )}
+      <View style={styles.controlsColumn}>{tabs}</View>
 
       {/* Carrousel des stages (toute la largeur de l'écran) */}
       <View style={styles.cardWrapper}>
@@ -188,10 +290,11 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
           onLayout={handleCarouselLayout}
           {...panResponder.panHandlers}
         >
-          {STAGES.map((stage, index) => (
+          {stages.map((stage, index) => (
             <CarouselCard
               key={stage.id}
               stage={stage}
+              stageLength={stageLength}
               index={index}
               count={count}
               position={position}
@@ -203,7 +306,10 @@ export function StageSelectScreen({ onBack, onPlay, isStagePlayable } = {}) {
         </View>
       </View>
 
-      {/* Boutons : ←  Play  → */}
+      {/* Difficulté du stage, puis boutons : ←  Play  → */}
+      <View style={[styles.controlsColumn, styles.difficultyWrapper]}>
+        {difficultyPicker}
+      </View>
       <View style={[styles.controlsColumn, styles.controlsRow]}>
         <View style={styles.arrowButtonWrapper}>
           <Button
@@ -248,7 +354,16 @@ export default StageSelectScreen;
  * courante : au centre en grand, les voisines plus petites, plus sombres
  * et derrière, les autres cachées.
  */
-function CarouselCard({ stage, index, count, position, fit, farOpacity, onPress }) {
+function CarouselCard({
+  stage,
+  stageLength,
+  index,
+  count,
+  position,
+  fit,
+  farOpacity,
+  onPress,
+}) {
   const cardStyle = useAnimatedStyle(() => {
     // Écart (en cartes) le plus court, le carrousel bouclant
     let offset = (((index - position.value) % count) + count) % count;
@@ -287,7 +402,7 @@ function CarouselCard({ stage, index, count, position, fit, farOpacity, onPress 
   return (
     <Animated.View style={[styles.carouselItem, cardStyle]}>
       <Pressable onPress={onPress}>
-        <StageCard stage={stage} />
+        <StageCard stage={stage} stageLength={stageLength} />
         {/* Assombrissement des cartes en arrière-plan */}
         <Animated.View pointerEvents="none" style={[styles.cardShade, shadeStyle]} />
       </Pressable>
@@ -337,7 +452,68 @@ const styles = StyleSheet.create({
   title: {
     color: theme.colors.rouge[100],
     textAlign: 'center',
-    marginBottom: 24,
+    marginBottom: 16,
+  },
+  tabsRow: {
+    marginTop: 4,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignSelf: 'center',
+    backgroundColor: theme.colors.rouge[700],
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
+  },
+  tab: {
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  tabSelected: {
+    backgroundColor: theme.colors.rouge[100],
+  },
+  tabText: {
+    ...theme.typography.bodyMd,
+    color: theme.colors.rouge[100],
+  },
+  tabTextSelected: {
+    color: theme.colors.rouge[700],
+  },
+  difficultyWrapper: {
+    marginTop: 16,
+  },
+  difficultyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  difficultyLabel: {
+    ...theme.typography.headingSm,
+    color: theme.colors.rouge[100],
+  },
+  difficultyOptions: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: theme.colors.rouge[700],
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  difficultyOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  difficultyOptionSelected: {
+    backgroundColor: theme.colors.rouge[100],
+  },
+  difficultyText: {
+    ...theme.typography.bodyMd,
+    color: theme.colors.rouge[100],
+  },
+  difficultyTextSelected: {
+    color: theme.colors.rouge[700],
   },
   emptyText: {
     ...theme.typography.bodyMd,
@@ -371,7 +547,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 24,
+    marginTop: 16,
   },
   // Flèches à taille fixe, Play prend la place restante : la rangée tient
   // quelle que soit la largeur de l'écran.

@@ -1,6 +1,6 @@
 // src/screens/PlayerSetupScreen.js
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -96,6 +96,11 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
     router.push('/game-settings');
   };
 
+  // Grand écran : deux colonnes de largeur fixe, même quand un joueur
+  // est seul sur sa ligne (3e, 5e…), pour qu'il ne prenne pas toute la largeur
+  const [gridWidth, setGridWidth] = useState(0);
+  const tileWidth = gridWidth ? (gridWidth - GRID_GAP) / 2 : '48%';
+
   const renderPlayerItem = (item, index) => {
     const avatarSource = getAvatarSource(item.avatarId);
 
@@ -106,7 +111,9 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
           styles.playerRow,
           // Grand écran : deux joueurs par ligne, encadrés ;
           // mobile : une liste avec séparateurs.
-          isWide ? styles.playerTile : index > 0 && styles.playerRowSeparated,
+          isWide
+            ? [styles.playerTile, { width: tileWidth }]
+            : index > 0 && styles.playerRowSeparated,
         ]}
       >
         <View style={styles.playerInfo}>
@@ -200,6 +207,9 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         <ScrollView
           style={!isWide && styles.listScroll}
           contentContainerStyle={isWide ? styles.grid : null}
+          onLayout={
+            isWide ? (e) => setGridWidth(e.nativeEvent.layout.width) : undefined
+          }
           showsVerticalScrollIndicator={false}
         >
           {players.map(renderPlayerItem)}
@@ -236,6 +246,9 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
     </ScreenContainer>
   );
 }
+
+// Écart entre les cartes joueurs (grand écran)
+const GRID_GAP = 12;
 
 const styles = StyleSheet.create({
   container: {
@@ -288,7 +301,7 @@ const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: GRID_GAP,
   },
   playerRow: {
     flexDirection: 'row',
@@ -301,10 +314,8 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingTop: 8,
   },
-  // Deux par ligne (l'écart entre colonnes est déduit)
+  // Deux par ligne (largeur calculée, voir tileWidth)
   playerTile: {
-    width: '48%',
-    flexGrow: 1,
     borderWidth: 2,
     borderColor: theme.colors.rouge[300],
     borderRadius: 14,

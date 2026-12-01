@@ -32,6 +32,7 @@ export function SamplePlayButton({
   tone,
   style,
 }) {
+  const onRedBackground = tone === 'rouge';
   return (
     <View style={[styles.row, style]}>
       <Button
@@ -48,10 +49,18 @@ export function SamplePlayButton({
       />
       {onStop && (
         <Button
-          variant="solid"
+          // Sur un fond rouge (stage Mix), un bouton rouge plein se
+          // confondrait avec le fond : version claire, carré rouge.
+          variant={onRedBackground ? 'light' : 'solid'}
           tone="rouge"
           size="sm"
-          icon={<Ionicons name="stop" size={18} color={theme.colors.rouge[100]} />}
+          icon={
+            <Ionicons
+              name="stop"
+              size={18}
+              color={onRedBackground ? theme.colors.rouge[500] : theme.colors.rouge[100]}
+            />
+          }
           disabled={!isPlaying}
           onPress={onStop}
           style={styles.stopButton}

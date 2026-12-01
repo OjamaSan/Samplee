@@ -4,11 +4,12 @@
 // seul l'hôte joue l'extrait (tout le monde est dans la même pièce) et
 // passe à la question suivante. S'il est maître du jeu, il n'a pas de
 // réponse à donner.
-// Avec une limite de temps, l'hôte lance le compte à rebours à la
-// première lecture de l'extrait ; à zéro, les réponses sont figées.
+// Avec une limite de temps, l'hôte lance le compte à rebours quand
+// l'extrait a été lu jusqu'au bout ; à zéro, les réponses sont figées.
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +21,8 @@ import { isPerQuestionCorrection } from '../../config/gameConfig';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
 import { QuestionPrompt } from '../../components/QuestionPrompt';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
+import { StreakFlame } from '../../components/StreakFlame';
+import { useUrgentShake } from '../../lib/useUrgentShake';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TrackHeader } from '../../components/TrackHeader';
 import { Spacer, TwoColumns } from '../../components/TwoColumns';
@@ -27,7 +30,7 @@ import { useCountdown } from '../../lib/useCountdown';
 import { useLayout } from '../../lib/useLayout';
 import {
   getCurrentAnswers,
-  getStageQuestions,
+  getRoomRoundQuestions,
   getTimerEndsAt,
   goToNextQuestion,
   goToPreviousQuestion,
@@ -38,13 +41,15 @@ import {
   useServerTimeOffset,
 } from '../../online/roomApi';
 import { useOnlinePlayback } from '../../online/useOnlinePlayback';
-import { useSamplePlayer } from '../../lib/samplePlayback';
+import { recordQuestionPlayed } from '../../lib/playHistory';
+import { useSamplePlayedToEnd, useSamplePlayer } from '../../lib/samplePlayback';
 import { getStageTheme } from '../../theme/stageTheme';
 import { theme } from '../../theme/theme';
 
 /**
  * - players : joueurs qui répondent (sans l'hôte s'il est maître du jeu)
  * - timeLimit : secondes pour répondre, ou null
+ * - streaks : { [uid]: bonnes réponses d'affilée } (voir lib/streaks)
  */
 export function OnlineQuestionView({
   code,
@@ -54,12 +59,13 @@ export function OnlineQuestionView({
   players,
   timeLimit = null,
   question,
+  streaks = {},
 }) {
-  const stageTheme = getStageTheme(question.stageId);
+  const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
   const { isWide } = useLayout();
 
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const questionNumber = (room.questionIndex ?? 0) + 1;
   const isLastQuestion = questionNumber >= questions.length;
 
@@ -91,18 +97,20 @@ export function OnlineQuestionView({
   const offset = useServerTimeOffset();
   const countdown = useCountdown(getTimerEndsAt(room, question.id), offset);
   const timeUp = countdown.isOver;
+  const shakeStyle = useUrgentShake(countdown);
   const allAnswered = timeUp || missingCount === 0;
 
-  // L'hôte lance le compte à rebours à la première lecture de l'extrait
+  // L'hôte lance le compte à rebours quand l'extrait a été lu jusqu'au bout
+  const firstPlaybackEnded = useSamplePlayedToEnd(sample);
   const timerRequestedRef = useRef(room.timer?.questionId === question.id);
   useEffect(() => {
-    if (!isHost || timeLimit == null || !playback.isPlaying) return;
+    if (!isHost || timeLimit == null || !firstPlaybackEnded) return;
     if (timerRequestedRef.current) return;
     timerRequestedRef.current = true;
     startQuestionTimer(code, question.id).catch(() => {
       timerRequestedRef.current = false;
     });
-  }, [isHost, timeLimit, playback.isPlaying, code, question.id]);
+  }, [isHost, timeLimit, firstPlaybackEnded, code, question.id]);
 
   // ------- Réponse du joueur -------
   const [editing, setEditing] = useState(!isAnswerFinal(myAnswer));
@@ -177,6 +185,8 @@ export function OnlineQuestionView({
   const handleNext = async () => {
     setAdvancing(true);
     sample.stop();
+    // Historique de l'hôte : cette question ne sera plus proposée en priorité
+    recordQuestionPlayed(question, answers, players.map((p) => p.id));
     try {
       await goToNextQuestion(code, room);
     } finally {
@@ -323,6 +333,7 @@ export function OnlineQuestionView({
               isMe={player.id === uid}
               textColor={stageTheme.cardText}
               avatarSize={36}
+              nameAccessory={<StreakFlame streak={streaks[player.id] ?? 0} />}
               right={
                 <AnswerStatusBadge
                   size={28}
@@ -402,6 +413,7 @@ export function OnlineQuestionView({
   );
 
   return (
+    <Animated.View style={[styles.shakeRoot, shakeStyle]}>
     <ScreenContainer
       scroll
       wide
@@ -430,6 +442,7 @@ export function OnlineQuestionView({
         right={
           <>
             <QuestionPrompt
+              question={question}
               stageTheme={stageTheme}
               timeLimit={timeLimit}
               countdown={countdown}
@@ -442,6 +455,7 @@ export function OnlineQuestionView({
         }
       />
     </ScreenContainer>
+    </Animated.View>
   );
 }
 
@@ -453,6 +467,9 @@ function formatAnswer(answer) {
 }
 
 const styles = StyleSheet.create({
+  shakeRoot: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: 20,

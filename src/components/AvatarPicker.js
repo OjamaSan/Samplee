@@ -1,5 +1,8 @@
 // src/components/AvatarPicker.js
 
+// Grille d'avatars : les colonnes se partagent toute la largeur disponible
+// (les avatars grandissent ou rétrécissent avec l'écran).
+
 import React from 'react';
 import {
   View,
@@ -17,7 +20,9 @@ export function AvatarPicker({
   // Avatars déjà choisis par d'autres joueurs : affichés en transparence
   // (toujours sélectionnables, c'est juste une indication).
   dimmedIds = [],
+  columns = 5,
 }) {
+  const cellWidth = `${100 / columns}%`;
   return (
     <View style={styles.grid}>
       {avatars.map((avatar) => {
@@ -25,38 +30,45 @@ export function AvatarPicker({
         const isDimmed = !isSelected && dimmedIds.includes(avatar.id);
 
         return (
-          <Pressable
-            key={avatar.id}
-            onPress={() => onSelect?.(avatar.id)}
-            style={[
-              styles.avatarWrapper,
-              isSelected && styles.avatarWrapperSelected,
-              isDimmed && styles.avatarWrapperDimmed,
-            ]}
-          >
-            <Image
-              source={avatar.source}
-              style={styles.avatarImage}
-            />
-          </Pressable>
+          <View key={avatar.id} style={[styles.cell, { width: cellWidth }]}>
+            <Pressable
+              onPress={() => onSelect?.(avatar.id)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected }}
+              accessibilityLabel={avatar.label}
+              style={[
+                styles.avatarWrapper,
+                isSelected && styles.avatarWrapperSelected,
+                isDimmed && styles.avatarWrapperDimmed,
+              ]}
+            >
+              <Image
+                source={avatar.source}
+                style={styles.avatarImage}
+              />
+            </Pressable>
+          </View>
         );
       })}
     </View>
   );
 }
 
-const AVATAR_SIZE = 72;
+const GAP = 10;
 
 const styles = StyleSheet.create({
+  // Les marges négatives compensent l'espacement des cases sur les bords
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 16,
-    justifyContent: 'flex-start',
+    margin: -GAP / 2,
+  },
+  cell: {
+    padding: GAP / 2,
   },
   avatarWrapper: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: theme.colors.gray[200],

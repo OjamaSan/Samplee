@@ -26,10 +26,11 @@ import {
   endGame,
   getCompetitors,
   getCorrectionQuestion,
+  getLastRoundDifficulty,
   getCurrentQuestion,
   getPlayerList,
+  getRoomRoundQuestions,
   getRoomSettings,
-  getStageQuestions,
   joinRoom,
   leaveRoom,
   MAX_PLAYERS,
@@ -42,6 +43,8 @@ import {
   usePresence,
   useRoom,
 } from '../../online/roomApi';
+import { isPerQuestionCorrection, MAX_POINTS_PER_QUESTION } from '../../config/gameConfig';
+import { getRoomStreaks } from '../../lib/streaks';
 import { theme } from '../../theme/theme';
 import GameEndScreen from '../GameEndScreen';
 import { GameSettingsScreen } from '../GameSettingsScreen';
@@ -194,8 +197,11 @@ export function RoomScreen({ code, onExit }) {
         return (
           <StageSelectScreen
             onBack={() => setPhase(code, 'lobby')}
-            isStagePlayable={(stageId) => getStageQuestions(stageId).length > 0}
-            onPlay={(stage) => startStage(code, stage.id)}
+            stageLength={settings.stageLength}
+            initialDifficulty={getLastRoundDifficulty(room)}
+            onPlay={(stage, difficulty) =>
+              startStage(code, room, stage.id, difficulty)
+            }
           />
         );
       }
@@ -223,6 +229,12 @@ export function RoomScreen({ code, onExit }) {
           players={competitors}
           timeLimit={settings.timeLimit}
           question={question}
+          // Séries sur les questions déjà corrigées seulement
+          streaks={getRoomStreaks(
+            room,
+            isPerQuestionCorrection() ? room.questionIndex ?? 0 : 0,
+            competitors.map((p) => p.id)
+          )}
         />
       );
     }
@@ -250,6 +262,11 @@ export function RoomScreen({ code, onExit }) {
           isHost={isHost}
           players={competitors}
           question={question}
+          streaksBefore={getRoomStreaks(
+            room,
+            room.correctionIndex ?? 0,
+            competitors.map((p) => p.id)
+          )}
         />
       );
     }
@@ -259,7 +276,8 @@ export function RoomScreen({ code, onExit }) {
         <StageScoreScreen
           stageId={room.stageId}
           players={competitors}
-          scores={computeScores(room, competitors, room.stageId)}
+          scores={computeScores(room, competitors, room.roundId)}
+          maxScore={getRoomRoundQuestions(room).length * MAX_POINTS_PER_QUESTION}
           onNextStage={isHost ? () => setPhase(code, 'stageSelect') : undefined}
           onEndGame={isHost ? () => setPhase(code, 'gameEnd') : undefined}
         />
@@ -270,6 +288,12 @@ export function RoomScreen({ code, onExit }) {
         <GameEndScreen
           players={competitors}
           scores={computeScores(room, competitors)}
+          maxScore={
+            Object.keys(room.rounds ?? {}).reduce(
+              (sum, rid) => sum + getRoomRoundQuestions(room, rid).length,
+              0
+            ) * MAX_POINTS_PER_QUESTION
+          }
           onPlayAgain={isHost ? () => playAgain(code) : undefined}
           onBackToMenu={handleLeave}
         />
@@ -328,6 +352,8 @@ export function RoomScreen({ code, onExit }) {
             : 'Your score stays in the ranking. You can come back with the game link.'
         }
         confirmLabel={isHost ? 'End game' : 'Leave'}
+        // Rester dans la partie est l'action mise en avant
+        primary="cancel"
         onConfirm={handleQuitGame}
         onCancel={() => setConfirmQuit(false)}
         busy={quitting}

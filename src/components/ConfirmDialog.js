@@ -14,6 +14,9 @@ import { Button } from './Button';
  *  - confirmLabel, cancelLabel?
  *  - onConfirm(), onCancel()
  *  - busy? : désactive les boutons pendant l'action
+ *  - primary? : bouton mis en avant (plein, à droite) :
+ *      'confirm' (défaut) ou 'cancel' pour une action qu'on veut éviter
+ *      par mégarde (ex. quitter une partie)
  */
 export function ConfirmDialog({
   visible,
@@ -24,7 +27,31 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  primary = 'confirm',
 }) {
+  const cancelButton = (
+    <Button
+      variant={primary === 'cancel' ? 'solid' : 'light'}
+      tone="rouge"
+      size="sm"
+      title={cancelLabel}
+      onPress={onCancel}
+      disabled={busy}
+      style={styles.button}
+    />
+  );
+  const confirmButton = (
+    <Button
+      variant={primary === 'confirm' ? 'solid' : 'light'}
+      tone="rouge"
+      size="sm"
+      title={confirmLabel}
+      onPress={onConfirm}
+      disabled={busy}
+      style={styles.button}
+    />
+  );
+
   return (
     <Modal
       visible={visible}
@@ -38,25 +65,10 @@ export function ConfirmDialog({
         <View style={styles.card}>
           <Text style={[theme.typography.headingSm, styles.title]}>{title}</Text>
           {!!message && <Text style={styles.message}>{message}</Text>}
+          {/* Le bouton mis en avant est toujours à droite */}
           <View style={styles.buttons}>
-            <Button
-              variant="light"
-              tone="rouge"
-              size="sm"
-              title={cancelLabel}
-              onPress={onCancel}
-              disabled={busy}
-              style={styles.button}
-            />
-            <Button
-              variant="solid"
-              tone="rouge"
-              size="sm"
-              title={confirmLabel}
-              onPress={onConfirm}
-              disabled={busy}
-              style={styles.button}
-            />
+            {primary === 'cancel' ? confirmButton : cancelButton}
+            {primary === 'cancel' ? cancelButton : confirmButton}
           </View>
         </View>
       </View>

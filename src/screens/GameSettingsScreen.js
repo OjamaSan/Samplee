@@ -1,6 +1,7 @@
 // src/screens/GameSettingsScreen.js
 //
 // Réglages de la partie, choisis par l'hôte avant de commencer :
+//  - nombre de questions par stage
 //  - limite de temps pour répondre (facultative, en secondes)
 //  - rôle de l'hôte (parties en ligne) : joueur ou maître du jeu
 // Utilisé en local (avant le choix du stage) et en ligne (avant de créer
@@ -21,6 +22,7 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import {
   clampTimeLimit,
   normalizeSettings,
+  STAGE_LENGTHS,
   TIME_LIMIT_DEFAULT,
   TIME_LIMIT_MAX,
   TIME_LIMIT_MIN,
@@ -45,6 +47,8 @@ const HOST_ROLE_OPTIONS = [
  * Props :
  *  - settings : réglages de départ (voir gameConfig)
  *  - showHostRole : affiche le choix du rôle de l'hôte (parties en ligne)
+ *  - showTimeLimit : affiche la limite de temps (pas en One device : les
+ *    joueurs répondent à tour de rôle, le dernier aurait moins de temps)
  *  - confirmLabel : libellé du bouton principal
  *  - onConfirm(settings) : réglages validés
  *  - onBack()
@@ -53,6 +57,7 @@ const HOST_ROLE_OPTIONS = [
 export function GameSettingsScreen({
   settings: initialSettings,
   showHostRole = false,
+  showTimeLimit = true,
   confirmLabel = 'Continue',
   onConfirm,
   onBack,
@@ -65,6 +70,7 @@ export function GameSettingsScreen({
     String(initial.timeLimit ?? TIME_LIMIT_DEFAULT)
   );
   const [hostRole, setHostRole] = useState(initial.hostRole);
+  const [stageLength, setStageLength] = useState(initial.stageLength);
 
   const seconds = Number(secondsText);
   const secondsValid =
@@ -81,7 +87,8 @@ export function GameSettingsScreen({
   const handleConfirm = () => {
     onConfirm?.(
       normalizeSettings({
-        timeLimit: timeLimitOn ? clampTimeLimit(secondsText) : null,
+        timeLimit: showTimeLimit && timeLimitOn ? clampTimeLimit(secondsText) : null,
+        stageLength,
         hostRole,
       })
     );
@@ -109,56 +116,74 @@ export function GameSettingsScreen({
         Game settings
       </Text>
 
-      {/* Limite de temps */}
+      {/* Durée du stage */}
       <View style={styles.card}>
-        <View style={styles.switchRow}>
-          <View style={styles.switchTexts}>
-            <Text style={[theme.typography.headingSm, styles.cardTitle]}>
-              Time limit
-            </Text>
-            <Text style={styles.cardText}>
-              Players must answer before the countdown ends.
-            </Text>
-          </View>
-          <Switch
-            value={timeLimitOn}
-            onValueChange={setTimeLimitOn}
-            trackColor={{
-              false: theme.colors.rouge[300],
-              true: theme.colors.green[500],
-            }}
-            thumbColor={theme.colors.rouge[100]}
-            // Web : couleur du rond quand l'interrupteur est activé
-            activeThumbColor={theme.colors.rouge[100]}
-            accessibilityLabel="Time limit"
-          />
-        </View>
+        <Text style={[theme.typography.headingSm, styles.cardTitle]}>
+          Stage length
+        </Text>
+        <Text style={styles.cardText}>
+          Questions per stage (fewer if the stage has fewer tracks).
+        </Text>
+        <SegmentedControl
+          options={STAGE_LENGTHS.map((n) => ({ id: n, title: String(n) }))}
+          value={stageLength}
+          onChange={setStageLength}
+          label="Stage length"
+        />
+      </View>
 
-        {timeLimitOn && (
-          <View style={styles.secondsBlock}>
-            <View style={styles.secondsRow}>
-              <TextInput
-                value={secondsText}
-                onChangeText={(text) => setSecondsText(text.replace(/[^0-9]/g, ''))}
-                onBlur={handleSecondsBlur}
-                keyboardType="number-pad"
-                inputMode="numeric"
-                maxLength={3}
-                style={[styles.secondsInput, !secondsValid && styles.inputInvalid]}
-                accessibilityLabel="Time limit in seconds"
-                selectTextOnFocus
-              />
-              <Text style={[theme.typography.bodyMd, styles.secondsUnit]}>
-                seconds per question
+      {/* Limite de temps */}
+      {showTimeLimit && (
+        <View style={styles.card}>
+          <View style={styles.switchRow}>
+            <View style={styles.switchTexts}>
+              <Text style={[theme.typography.headingSm, styles.cardTitle]}>
+                Time limit
+              </Text>
+              <Text style={styles.cardText}>
+                Players must answer before the countdown ends.
               </Text>
             </View>
-            <Text style={styles.hintText}>
-              Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
-              starts when the sample is played for the first time.
-            </Text>
+            <Switch
+              value={timeLimitOn}
+              onValueChange={setTimeLimitOn}
+              trackColor={{
+                false: theme.colors.rouge[300],
+                true: theme.colors.green[500],
+              }}
+              thumbColor={theme.colors.rouge[100]}
+              // Web : couleur du rond quand l'interrupteur est activé
+              activeThumbColor={theme.colors.rouge[100]}
+              accessibilityLabel="Time limit"
+            />
           </View>
-        )}
-      </View>
+
+          {timeLimitOn && (
+            <View style={styles.secondsBlock}>
+              <View style={styles.secondsRow}>
+                <TextInput
+                  value={secondsText}
+                  onChangeText={(text) => setSecondsText(text.replace(/[^0-9]/g, ''))}
+                  onBlur={handleSecondsBlur}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  maxLength={3}
+                  style={[styles.secondsInput, !secondsValid && styles.inputInvalid]}
+                  accessibilityLabel="Time limit in seconds"
+                  selectTextOnFocus
+                />
+                <Text style={[theme.typography.bodyMd, styles.secondsUnit]}>
+                  seconds per question
+                </Text>
+              </View>
+              <Text style={styles.hintText}>
+                Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
+                starts once the sample has been played to the end.
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {/* Rôle de l'hôte */}
       {showHostRole && (
@@ -200,7 +225,7 @@ export function GameSettingsScreen({
           tone="green"
           size="lg"
           onPress={handleConfirm}
-          disabled={busy || (timeLimitOn && !secondsValid)}
+          disabled={busy || (showTimeLimit && timeLimitOn && !secondsValid)}
         />
       </View>
 
@@ -213,6 +238,30 @@ export function GameSettingsScreen({
 }
 
 export default GameSettingsScreen;
+
+// Choix unique parmi quelques options, présentées côte à côte
+function SegmentedControl({ options, value, onChange, label }) {
+  return (
+    <View style={styles.segmented} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option) => {
+        const selected = option.id === value;
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onChange(option.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            style={[styles.segment, selected && styles.segmentSelected]}
+          >
+            <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>
+              {option.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -243,6 +292,30 @@ const styles = StyleSheet.create({
   cardText: {
     ...theme.typography.bodySmCondensed,
     color: theme.colors.rouge[900],
+  },
+  segmented: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+  },
+  segment: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: theme.colors.rouge[300],
+  },
+  segmentSelected: {
+    borderColor: theme.colors.rouge[700],
+    backgroundColor: theme.colors.rouge[700],
+  },
+  segmentText: {
+    ...theme.typography.bodyMd,
+    color: theme.colors.rouge[700],
+  },
+  segmentTextSelected: {
+    color: theme.colors.rouge[100],
   },
   switchRow: {
     flexDirection: 'row',

@@ -18,6 +18,9 @@ export function OnlinePlayerRow({
   textColor = theme.colors.rouge[700],
   right = null,
   avatarSize = 48,
+  // À côté du nom (ex. flamme de série) et dessous (ex. détail des points)
+  nameAccessory = null,
+  below = null,
 }) {
   const avatarSource = getAvatarSource(player.avatarId);
   const tags = [
@@ -41,14 +44,18 @@ export function OnlinePlayerRow({
           <View style={[styles.avatar, sizeStyle, styles.avatarPlaceholder]} />
         )}
         <View style={styles.texts}>
-          <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
-            {player.name}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text style={[styles.name, { color: textColor }]} numberOfLines={1}>
+              {player.name}
+            </Text>
+            {nameAccessory}
+          </View>
           {tags.length > 0 && (
             <Text style={[styles.tags, { color: textColor }]}>
               {tags.join(' · ')}
             </Text>
           )}
+          {below}
         </View>
       </View>
       {right}
@@ -83,9 +90,15 @@ const styles = StyleSheet.create({
   },
   texts: {
     flex: 1,
+    minWidth: 0,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   name: {
     ...theme.typography.bodyMd,
+    flexShrink: 1,
   },
   tags: {
     ...theme.typography.bodySmCondensed,

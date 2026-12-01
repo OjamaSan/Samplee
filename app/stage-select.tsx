@@ -2,43 +2,34 @@
 
 import { router } from 'expo-router';
 import StageSelectScreen from '@/src/screens/StageSelectScreen';
-import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
-import { resetStageResults } from '@/src/data/roundResultsStore';
+import { usePlayers } from '@/src/context/PlayersContext';
+import { getLastDifficulty, startRound } from '@/src/data/roundResultsStore';
+import { createRound } from '@/src/lib/rounds';
 
 // on cast le composant JS en any pour ne plus avoir de problème de props
 const StageSelectScreenAny = StageSelectScreen as any;
 
-const QUESTIONS_BY_STAGE_TYPED = QUESTIONS_BY_STAGE as Record<string, any[]>;
-
 export default function StageSelectRoute() {
+  const { settings } = usePlayers() as any;
+
   return (
     <StageSelectScreenAny
+      stageLength={settings.stageLength}
+      initialDifficulty={getLastDifficulty()}
       onBack={() => {
         if (router.canGoBack()) router.back();
-        else router.replace('/(tabs)/player-setup');
+        else router.replace('/game-type');
       }}
-      isStagePlayable={(stageId: string) =>
-        !!QUESTIONS_BY_STAGE_TYPED[stageId] &&
-        QUESTIONS_BY_STAGE_TYPED[stageId].length > 0
-      }
-      onPlay={(stage: any) => {
-        const questions = QUESTIONS_BY_STAGE_TYPED[stage.id];
+      onPlay={(stage: any, difficulty: string) => {
+        // Nouvelle manche : questions tirées au hasard dans le stage,
+        // selon la difficulté choisie pour lui
+        const round = createRound(stage.id, settings, difficulty);
+        if (!round) return;
+        startRound(round);
 
-        // Si pas de questions pour ce stage → on ne fait rien
-        if (!questions || questions.length === 0) {
-          return;
-        }
-
-        // Si le stage a déjà été joué, on repart de zéro
-        resetStageResults(stage.id);
-
-        // Sinon on lance la première question (index 0) du stage courant
         router.push({
-          pathname: '/round/[stageId]/[questionIndex]',
-          params: {
-            stageId: stage.id,   // ex: 'rnb_classics_1'
-            questionIndex: '0',  // première question
-          },
+          pathname: '/round/[roundId]/[questionIndex]',
+          params: { roundId: round.id, questionIndex: '0' },
         });
       }}
     />

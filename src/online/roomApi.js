@@ -6,11 +6,16 @@
 //   hostUid      : uid de l'hôte (seul autorisé à piloter la partie)
 //   createdAt    : timestamp
 //   phase        : 'lobby' | 'stageSelect' | 'question' | 'stageEnd' | ...
-//   stageId, questionIndex, questionId : manche et question en cours
+//   stageId, roundId, questionIndex, questionId : stage, manche et question
+//                   en cours
+//   rounds/{roundId}: { stageId, difficulty, questionIds } manches de la
+//                   partie : questions tirées par l'hôte au lancement du stage,
+//                   selon la difficulté choisie pour ce stage (voir lib/rounds).
+//                   Rejouer un stage crée une nouvelle manche.
 //   players/{uid}: { name, avatarId, joinedAt }  ← écrit par le joueur lui-même
 //   presence/{uid}: true tant que le joueur est connecté (effacé
 //                   automatiquement par Firebase à la déconnexion)
-//   answers/{stageId}/{questionId}/{uid}: { artist, song, editing? }
+//   answers/{roundId}/{questionId}/{uid}: { artist, song, editing? }
 //                   ← écrit par le joueur, uniquement pendant SA question.
 //                   editing: true tant qu'il modifie sa réponse (elle ne
 //                   compte alors pas comme donnée pour passer à la suite)
@@ -41,8 +46,8 @@ import {
   update,
 } from 'firebase/database';
 import { isPerQuestionCorrection, normalizeSettings } from '../config/gameConfig';
-import { QUESTIONS_BY_STAGE } from '../data/questions';
 import { computeScoreForPlayer } from '../lib/checkAnswer';
+import { createRound, getRoundQuestions } from '../lib/rounds';
 import { db, ensureSignedIn } from './firebase';
 
 export const MIN_PLAYERS = 2;
@@ -110,6 +115,7 @@ function settingsForDb(settings) {
   const normalized = normalizeSettings(settings);
   return {
     hostRole: normalized.hostRole,
+    stageLength: normalized.stageLength,
     ...(normalized.timeLimit != null && { timeLimit: normalized.timeLimit }),
   };
 }
@@ -287,33 +293,48 @@ export function useServerTimeOffset() {
 
 // ---------- Manches et questions ----------
 
-export function getStageQuestions(stageId) {
-  return QUESTIONS_BY_STAGE[stageId] ?? [];
+/** Difficulté de la dernière manche lancée, ou null. */
+export function getLastRoundDifficulty(room) {
+  return room?.rounds?.[room?.roundId]?.difficulty ?? null;
+}
+
+/** Questions d'une manche de la partie (la manche en cours par défaut). */
+export function getRoomRoundQuestions(room, roundId = room?.roundId) {
+  return getRoundQuestions(room?.rounds?.[roundId]);
 }
 
 /** Question en cours (données complètes : audio, cover, réponse…). */
 export function getCurrentQuestion(room) {
-  const questions = getStageQuestions(room?.stageId);
+  const questions = getRoomRoundQuestions(room);
   return questions[room?.questionIndex ?? -1] ?? null;
 }
 
 /** Réponses déjà envoyées pour la question en cours : { [uid]: { artist, song } } */
 export function getCurrentAnswers(room) {
-  if (!room?.stageId || !room?.questionId) return {};
-  return room.answers?.[room.stageId]?.[room.questionId] ?? {};
+  if (!room?.roundId || !room?.questionId) return {};
+  return room.answers?.[room.roundId]?.[room.questionId] ?? {};
 }
 
-/** L'hôte lance une manche (si elle a déjà été jouée, on repart de zéro). */
-export async function startStage(code, stageId) {
-  const questions = getStageQuestions(stageId);
-  if (!questions.length) return;
+/**
+ * L'hôte lance un stage : ses questions sont tirées sur son appareil
+ * (selon les réglages, la difficulté choisie et son historique), puis
+ * partagées avec tous.
+ */
+export async function startStage(code, room, stageId, difficulty) {
+  const round = createRound(stageId, getRoomSettings(room), difficulty);
+  if (!round) return;
 
   await update(roomRef(code), {
     phase: 'question',
     stageId,
+    roundId: round.id,
+    [`rounds/${round.id}`]: {
+      stageId,
+      difficulty: round.difficulty,
+      questionIds: round.questionIds,
+    },
     questionIndex: 0,
-    questionId: questions[0].id,
-    [`answers/${stageId}`]: null,
+    questionId: round.questionIds[0],
     playback: null,
     timer: null,
   });
@@ -321,7 +342,7 @@ export async function startStage(code, stageId) {
 
 /** L'hôte revient à la question précédente (les réponses sont conservées). */
 export async function goToPreviousQuestion(code, room) {
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const prevIndex = (room.questionIndex ?? 0) - 1;
   if (prevIndex < 0 || !questions[prevIndex]) return;
 
@@ -343,7 +364,7 @@ export async function endGame(code) {
  * question), sinon question suivante ou fin de manche.
  */
 export async function goToNextQuestion(code, room) {
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const nextIndex = (room.questionIndex ?? 0) + 1;
 
   if (isPerQuestionCorrection()) {
@@ -374,7 +395,7 @@ export async function goToNextQuestion(code, room) {
 export async function submitAnswer(code, room, answer) {
   const uid = await ensureSignedIn();
   await set(
-    ref(db, `rooms/${code}/answers/${room.stageId}/${room.questionId}/${uid}`),
+    ref(db, `rooms/${code}/answers/${room.roundId}/${room.questionId}/${uid}`),
     {
       artist: String(answer.artist ?? '').trim().slice(0, 100),
       song: String(answer.song ?? '').trim().slice(0, 100),
@@ -390,7 +411,7 @@ export async function submitAnswer(code, room, answer) {
 export async function startEditingAnswer(code, room, answer) {
   const uid = await ensureSignedIn();
   await set(
-    ref(db, `rooms/${code}/answers/${room.stageId}/${room.questionId}/${uid}`),
+    ref(db, `rooms/${code}/answers/${room.roundId}/${room.questionId}/${uid}`),
     {
       artist: String(answer?.artist ?? ''),
       song: String(answer?.song ?? ''),
@@ -408,31 +429,30 @@ export function isAnswerFinal(answer) {
 
 /** Question en cours de correction. */
 export function getCorrectionQuestion(room) {
-  const questions = getStageQuestions(room?.stageId);
+  const questions = getRoomRoundQuestions(room);
   return questions[room?.correctionIndex ?? -1] ?? null;
 }
 
 /** Réponses de tous les joueurs à une question donnée de la manche en cours. */
 export function getAnswersFor(room, questionId) {
-  return room?.answers?.[room?.stageId]?.[questionId] ?? {};
+  return room?.answers?.[room?.roundId]?.[questionId] ?? {};
 }
 
 /**
  * Points par joueur : { [uid]: number }.
- * Sans stageId → total de toutes les manches jouées dans la partie.
+ * Sans roundId → total de toutes les manches jouées dans la partie.
  */
-export function computeScores(room, players, stageId = null) {
+export function computeScores(room, players, roundId = null) {
   const scores = {};
   players.forEach((p) => {
     scores[p.id] = 0;
   });
 
-  const answersByStage = room?.answers ?? {};
-  const stageIds = stageId ? [stageId] : Object.keys(answersByStage);
+  const roundIds = roundId ? [roundId] : Object.keys(room?.rounds ?? {});
 
-  stageIds.forEach((sid) => {
-    getStageQuestions(sid).forEach((question) => {
-      const answers = answersByStage[sid]?.[question.id] ?? {};
+  roundIds.forEach((rid) => {
+    getRoomRoundQuestions(room, rid).forEach((question) => {
+      const answers = room?.answers?.[rid]?.[question.id] ?? {};
       players.forEach((p) => {
         scores[p.id] += computeScoreForPlayer(answers[p.id], question);
       });
@@ -458,7 +478,7 @@ export async function startCorrection(code) {
  * sinon correction suivante, ou scores de la manche après la dernière.
  */
 export async function goToNextCorrection(code, room) {
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const nextIndex = (room.correctionIndex ?? 0) + 1;
 
   if (nextIndex >= questions.length) {
@@ -491,6 +511,8 @@ export async function playAgain(code) {
   await update(roomRef(code), {
     phase: 'stageSelect',
     answers: null,
+    rounds: null,
+    roundId: null,
     stageId: null,
     questionIndex: null,
     questionId: null,

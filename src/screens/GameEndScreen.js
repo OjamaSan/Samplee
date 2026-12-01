@@ -1,16 +1,19 @@
 // src/screens/GameEndScreen.js
 
-import { QUESTIONS_BY_STAGE } from '@/src/data/questions';
-import { getAllResults } from '@/src/data/roundResultsStore';
+import { getAllRounds, getQuestionResults } from '@/src/data/roundResultsStore';
+import { getRoundQuestions } from '@/src/lib/rounds';
 import {
   computeScoreForPlayer
 } from '@/src/lib/checkAnswer';
-import React from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
+import { Confetti } from '../components/Confetti';
+import { FadeInText } from '../components/FadeInText';
+import { ScoreGauges } from '../components/ScoreGauges';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { MAX_POINTS_PER_QUESTION } from '../config/gameConfig';
 import { usePlayers } from '../context/PlayersContext';
-import { AVATARS } from '../data/avatars';
 import { theme } from '../theme/theme';
 import { Podium } from '../components/Podium';
 import {
@@ -24,29 +27,30 @@ import {
 const PODIUM_CARD_WIDTH = 320;
 const PODIUM_WIDTH = PODIUM_CARD_WIDTH - 32;
 
-// avatar util
-function getAvatarSource(avatarId) {
-  if (!avatarId) return null;
-  const avatar = AVATARS.find((a) => a.id === avatarId);
-  return avatar?.source ?? null;
-}
-
 /**
  * Props :
  *  - onBackToMenu()
  *  - onPlayAgain()? : bouton "Play again" (hôte en ligne)
  *  - players?, scores? : fournis par le mode en ligne ({ [playerId]: points }).
  *    Absents → joueurs et réponses de la partie locale.
+ *  - maxScore? : score max possible sur la partie (jauge pleine). Absent →
+ *    calculé d'après les manches locales.
+ *
+ * Comme en fin de stage, les scores se révèlent en jauges ; à la fin, le
+ * podium sort du sol, le titre du gagnant s'affiche et les confettis tombent.
  */
 export function GameEndScreen({
   onBackToMenu,
   onPlayAgain,
   players: playersProp,
   scores: scoresProp,
+  maxScore: maxScoreProp,
 }) {
   const { players: localPlayers } = usePlayers();
   const players = playersProp ?? localPlayers;
   const scores = scoresProp ?? computeLocalGameScores(players);
+  const maxScore = maxScoreProp ?? computeLocalMaxScore();
+  const [revealed, setRevealed] = useState(false);
 
   // Classement avec égalités (1, 1, 2…) et podium correspondant
   const orderedPlayersWithRank = rankPlayers(players, scores);
@@ -58,115 +62,121 @@ export function GameEndScreen({
       : getWinnersTitle(getWinners(orderedPlayersWithRank), 'the game') ??
         'Game results';
 
+  // Le podium sort du sol une fois les jauges remplies
+  const podiumReveal = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!revealed) return;
+    Animated.timing(podiumReveal, {
+      toValue: 1,
+      duration: 1600,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+  }, [revealed, podiumReveal]);
+
   return (
-    <ScreenContainer style={styles.container}>
-      {/* Podium (gère les égalités) */}
-      <View style={styles.podiumCard}>
-        <Podium slots={podiumSlots} width={PODIUM_WIDTH} />
-      </View>
+    <View style={styles.root}>
+      <ScreenContainer scroll style={styles.container} contentStyle={styles.content}>
+        {/* Podium (gère les égalités) */}
+        <View style={styles.podiumCard}>
+          <Podium slots={podiumSlots} width={PODIUM_WIDTH} reveal={podiumReveal} />
+          {/* En attendant le podium : un trophée discret */}
+          <Animated.Text
+            style={[
+              styles.trophy,
+              {
+                opacity: podiumReveal.interpolate({
+                  inputRange: [0, 0.2],
+                  outputRange: [0.35, 0],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ]}
+            pointerEvents="none"
+          >
+            🏆
+          </Animated.Text>
+        </View>
 
-      {/* Titre */}
-      <Text style={[theme.typography.headingSm, styles.title]}>
-        {titleLabel}
-      </Text>
-
-      {/* Liste joueurs */}
-      <View style={styles.card}>
-        <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {orderedPlayersWithRank.map((player, index) => {
-            const avatarSource = getAvatarSource(player.avatarId);
-            return (
-              <View key={player.id}>
-                <View
-                  style={[
-                    styles.playerRow,
-                    player.isConnected === false && styles.offlineRow,
-                  ]}
-                >
-                  <Text style={styles.rankText}>{player.rank}</Text>
-
-                  <View style={styles.playerInfo}>
-                    {avatarSource ? (
-                      <Image
-                        source={avatarSource}
-                        style={styles.avatarImage}
-                      />
-                    ) : (
-                      <View style={styles.avatarPlaceholder} />
-                    )}
-                    <View style={styles.playerTexts}>
-                      <Text style={styles.playerName} numberOfLines={1}>
-                        {player.name}
-                      </Text>
-                      {player.isConnected === false && (
-                        <Text style={styles.offlineText}>offline</Text>
-                      )}
-                    </View>
-                  </View>
-
-                  <View style={styles.scoreBadge}>
-                    <Text style={styles.scoreText}>{player.total}</Text>
-                  </View>
-                </View>
-
-                {index < orderedPlayersWithRank.length - 1 && (
-                  <View style={styles.separator} />
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {/* Bouton retour menu */}
-      <View style={styles.footer}>
-        {onPlayAgain && (
-          <Button
-            variant="solid"
-            tone="green"
-            size="lg"
-            title="Play again"
-            onPress={onPlayAgain}
-            style={styles.playAgainButton}
-          />
+        {/* Titre */}
+        {revealed ? (
+          <FadeInText style={[theme.typography.headingSm, styles.title]}>
+            {titleLabel}
+          </FadeInText>
+        ) : (
+          <Text style={[theme.typography.headingSm, styles.title]}>
+            Final scores
+          </Text>
         )}
-        <Button
-          variant="light"
-          tone="rouge"
-          size="lg"
-          title="Back to menu"
-          onPress={onBackToMenu}
-        />
-      </View>
-    </ScreenContainer>
+
+        {/* Jauges des joueurs */}
+        <View style={styles.card}>
+          <ScoreGauges
+            players={players}
+            scores={scores}
+            maxScore={maxScore}
+            colors={{
+              bar: theme.colors.rouge[500],
+              track: theme.colors.rouge[200],
+              text: theme.colors.rouge[700],
+              separator: theme.colors.rouge[200],
+            }}
+            onFinished={() => setRevealed(true)}
+          />
+        </View>
+
+        <View style={styles.grow} />
+
+        {/* Bouton retour menu */}
+        <View style={styles.footer}>
+          {onPlayAgain && (
+            <Button
+              variant="solid"
+              tone="green"
+              size="lg"
+              title="Play again"
+              onPress={onPlayAgain}
+              style={styles.playAgainButton}
+            />
+          )}
+          <Button
+            variant="light"
+            tone="rouge"
+            size="lg"
+            title="Back to menu"
+            onPress={onBackToMenu}
+          />
+        </View>
+      </ScreenContainer>
+
+      <Confetti run={revealed} />
+    </View>
   );
 }
 
 export default GameEndScreen;
 
+// Score max possible sur toutes les manches de la partie locale
+function computeLocalMaxScore() {
+  return (
+    getAllRounds().reduce((sum, round) => sum + (round.questionIds?.length ?? 0), 0) *
+    MAX_POINTS_PER_QUESTION
+  );
+}
+
 // Total de chaque joueur sur toutes les manches de la partie locale
 function computeLocalGameScores(players) {
-  const allResults = getAllResults(); // { [stageId]: { [questionId]: { answersByPlayer } } }
-
   const scores = {};
   players.forEach((p) => {
     scores[p.id] = 0;
   });
 
-  Object.keys(allResults).forEach((stageId) => {
-    const questions = QUESTIONS_BY_STAGE[stageId] || [];
-    const stageResults = allResults[stageId];
-
-    questions.forEach((q) => {
-      const res = stageResults?.[q.id];
-      if (!res) return;
+  getAllRounds().forEach((round) => {
+    getRoundQuestions(round).forEach((q) => {
+      const answersByPlayer = getQuestionResults(round.id, q.id);
+      if (!answersByPlayer) return;
       players.forEach((p) => {
-        const ans = res.answersByPlayer?.[p.id];
-        scores[p.id] += computeScoreForPlayer(ans, q);
+        scores[p.id] += computeScoreForPlayer(answersByPlayer[p.id], q);
       });
     });
   });
@@ -175,13 +185,16 @@ function computeLocalGameScores(players) {
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
   container: {
     backgroundColor: theme.colors.rouge[500],
+  },
+  content: {
+    flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-    flex: 1,
-    justifyContent: 'space-between',
+    paddingVertical: 24,
   },
   podiumCard: {
     backgroundColor: theme.colors.rouge[100],
@@ -191,6 +204,13 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     width: PODIUM_CARD_WIDTH,
     alignSelf: 'center',
+    overflow: 'hidden',
+  },
+  trophy: {
+    position: 'absolute',
+    alignSelf: 'center',
+    top: '35%',
+    fontSize: 56,
   },
   title: {
     color: theme.colors.rouge[100],
@@ -202,78 +222,12 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     paddingHorizontal: 16,
     paddingVertical: 8,
-    maxHeight: 260,
   },
-  scroll: {
-    flexGrow: 0,
-  },
-  scrollContent: {
-    paddingVertical: 8,
-  },
-  playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rankText: {
-    ...theme.typography.bodyMd,
-    color: theme.colors.rouge[700],
-    width: 24,
-    textAlign: 'left',
-    marginRight: 4,
-  },
-  playerInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  avatarPlaceholder: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: theme.colors.gray[200],
-    marginRight: 12,
-  },
-  avatarImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    marginRight: 12,
-    resizeMode: 'cover',
-  },
-  playerTexts: {
-    flex: 1,
-  },
-  playerName: {
-    ...theme.typography.bodyMd,
-    color: theme.colors.rouge[700],
-  },
-  offlineRow: {
-    opacity: 0.45,
-  },
-  offlineText: {
-    ...theme.typography.bodySmCondensed,
-    color: theme.colors.rouge[700],
-    opacity: 0.8,
-  },
-  scoreBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.rouge[700],
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scoreText: {
-    ...theme.typography.bodyMd,
-    color: theme.colors.rouge[100],
-  },
-  separator: {
-    height: 2,
-    backgroundColor: theme.colors.rouge[300],
-    marginVertical: 8,
+  grow: {
+    flexGrow: 1,
   },
   footer: {
-    marginTop: 16,
+    paddingTop: 16,
     alignItems: 'center',
   },
   playAgainButton: {

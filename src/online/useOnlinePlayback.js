@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePlaybackProgress } from '../lib/samplePlayback';
+import { usePlayStartTime } from '../components/RevealCountdown';
 import {
   getPlaybackFor,
   startPlayback,
@@ -16,7 +17,8 @@ import {
 /**
  * - player : retour de useSamplePlayer (utilisé seulement chez l'hôte)
  * - kind : 'sample' | 'correction'
- * Retourne { isPlaying, progress }.
+ * Retourne { isPlaying, progress, startedAt, duration } (startedAt : début de
+ * la lecture en cours sur l'horloge de cet appareil, ou null).
  */
 export function useOnlinePlayback({ code, room, isHost, kind, questionId, player }) {
   // ---- Hôte : diffuse le début et la fin de sa lecture ----
@@ -70,5 +72,17 @@ export function useOnlinePlayback({ code, room, isHost, kind, questionId, player
     syncKey: isHost ? null : startedAt,
   });
 
-  return { isPlaying, progress };
+  const hostStartedAt = usePlayStartTime(hostPlaying);
+  const localStartedAt = isHost
+    ? hostStartedAt
+    : remotePlaying
+      ? startedAt - offset
+      : null;
+
+  return {
+    isPlaying,
+    progress,
+    startedAt: localStartedAt,
+    duration: isHost ? player.duration : remoteDuration,
+  };
 }

@@ -13,6 +13,9 @@ export const CORRECTION_MODE = 'perQuestion';
 
 export const isPerQuestionCorrection = () => CORRECTION_MODE === 'perQuestion';
 
+/** Points max par question : 1 pour l'artiste + 1 pour le titre. */
+export const MAX_POINTS_PER_QUESTION = 2;
+
 // ---------- Types de partie ----------
 
 /**
@@ -61,6 +64,49 @@ export const TIME_LIMIT_MIN = 5;
 export const TIME_LIMIT_MAX = 300;
 export const TIME_LIMIT_DEFAULT = 30;
 
+/** Nombre de questions par stage (plafonné aux morceaux du stage). */
+export const STAGE_LENGTHS = [5, 10, 15];
+export const STAGE_LENGTH_DEFAULT = 5;
+
+/**
+ * Difficulté d'un stage, choisie par l'hôte au moment de le lancer (deux
+ * stages d'une même partie peuvent avoir des difficultés différentes).
+ * Chaque profil regroupe les leviers de difficulté ; pour l'instant seul
+ * le tirage des questions en tient compte.
+ *  - drawWeights : poids relatif au tirage d'une question selon sa
+ *    difficulté (1 à 3). Ce n'est pas un filtre : toutes les questions
+ *    restent tirables, pour que les stages restent remplis.
+ * Futurs leviers (à ajouter ici, lus par le module concerné) : longueur
+ * ou position de l'extrait, tolérance des réponses, indices…
+ */
+export const DIFFICULTY_PROFILES = {
+  easy: {
+    title: 'Easy',
+    description: 'Mostly huge hits.',
+    drawWeights: { 1: 6, 2: 3, 3: 1 },
+  },
+  medium: {
+    title: 'Medium',
+    description: 'A balanced mix.',
+    drawWeights: { 1: 3, 2: 4, 3: 3 },
+  },
+  hard: {
+    title: 'Hard',
+    description: 'More tracks for connoisseurs.',
+    drawWeights: { 1: 1, 2: 3, 3: 6 },
+  },
+};
+export const DIFFICULTIES = Object.keys(DIFFICULTY_PROFILES);
+export const DIFFICULTY_DEFAULT = 'medium';
+
+export function normalizeDifficulty(raw) {
+  return DIFFICULTIES.includes(raw) ? raw : DIFFICULTY_DEFAULT;
+}
+
+export function getDifficultyProfile(difficulty) {
+  return DIFFICULTY_PROFILES[difficulty] ?? DIFFICULTY_PROFILES.medium;
+}
+
 /**
  * Rôle de l'hôte (parties en ligne) :
  *  - 'player'     : il répond comme les autres
@@ -70,11 +116,15 @@ export const TIME_LIMIT_DEFAULT = 30;
 export const HOST_ROLES = ['player', 'gameMaster'];
 
 /**
- * timeLimit : secondes pour répondre à une question, ou null (pas de limite).
- * Le compte à rebours démarre à la première lecture de l'extrait.
+ * - timeLimit : secondes pour répondre à une question, ou null (pas de
+ *   limite). Le compte à rebours démarre quand l'extrait a été lu
+ *   jusqu'au bout une première fois (pas s'il est interrompu).
+ * - stageLength : questions par stage (voir STAGE_LENGTHS)
+ * - hostRole : voir HOST_ROLES
  */
 export const DEFAULT_SETTINGS = {
   timeLimit: null,
+  stageLength: STAGE_LENGTH_DEFAULT,
   hostRole: 'player',
 };
 
@@ -86,6 +136,9 @@ export function normalizeSettings(raw) {
       Number.isFinite(timeLimit) && timeLimit > 0
         ? clampTimeLimit(timeLimit)
         : null,
+    stageLength: STAGE_LENGTHS.includes(Number(raw?.stageLength))
+      ? Number(raw.stageLength)
+      : STAGE_LENGTH_DEFAULT,
     hostRole: HOST_ROLES.includes(raw?.hostRole) ? raw.hostRole : 'player',
   };
 }

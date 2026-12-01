@@ -1,12 +1,7 @@
 // src/theme/stageTheme.js
 
 import { colors } from './colors';
-import { STAGES } from '../data/stages';
-
-// petite utilitaire
-export function getStageById(stageId) {
-  return STAGES.find((s) => s.id === stageId) ?? null;
-}
+import { getStageById } from '../data/stages';
 
 /**
  * Retourne une palette pour un stage donné.

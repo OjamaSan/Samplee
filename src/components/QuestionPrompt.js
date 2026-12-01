@@ -1,20 +1,24 @@
 // src/components/QuestionPrompt.js
 //
-// Intitulé de la question ("What song uses this sample ?") et, si la partie
+// Intitulé de la question ("What 2008 song uses this sample ?", avec
+// l'année de la réponse attendue pour aider) et, si la partie
 // a une limite de temps, le compte à rebours à sa droite.
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { parseTrackTitle } from '../lib/trackTitle';
 import { theme } from '../theme/theme';
 import { CountdownTimer } from './CountdownTimer';
 
 /**
  * Props :
+ *  - question : question en cours (l'année vient de answerTitle)
  *  - stageTheme : voir getStageTheme
  *  - timeLimit : secondes, ou null (pas de compte à rebours)
  *  - countdown : retour de useCountdown
  */
-export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
+export function QuestionPrompt({ question, stageTheme, timeLimit, countdown }) {
+  const { year } = parseTrackTitle(question?.answerTitle);
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -25,7 +29,7 @@ export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
             { color: stageTheme.primaryText },
           ]}
         >
-          What song uses this sample ?
+          {year ? `What ${year} song uses this sample ?` : 'What song uses this sample ?'}
         </Text>
         {timeLimit != null && (
           <CountdownTimer
@@ -35,11 +39,6 @@ export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
           />
         )}
       </View>
-      {timeLimit != null && !countdown.started && (
-        <Text style={[styles.hint, { color: stageTheme.primaryText }]}>
-          The countdown starts with the sample.
-        </Text>
-      )}
     </View>
   );
 }
@@ -59,9 +58,5 @@ const styles = StyleSheet.create({
   },
   question: {
     flexShrink: 1,
-  },
-  hint: {
-    ...theme.typography.bodySmCondensed,
-    marginTop: 4,
   },
 });

@@ -40,10 +40,10 @@ export default function RootLayout() {
   return (
     <PlayersProvider>
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="round/[stageId]/[questionIndex]" options={IN_GAME} />
-        <Stack.Screen name="stage-end/[stageId]" options={IN_GAME} />
-        <Stack.Screen name="correction/[stageId]/[questionIndex]" options={IN_GAME} />
-        <Stack.Screen name="stage-score/[stageId]" options={IN_GAME} />
+        <Stack.Screen name="round/[roundId]/[questionIndex]" options={IN_GAME} />
+        <Stack.Screen name="stage-end/[roundId]" options={IN_GAME} />
+        <Stack.Screen name="correction/[roundId]/[questionIndex]" options={IN_GAME} />
+        <Stack.Screen name="stage-score/[roundId]" options={IN_GAME} />
         <Stack.Screen name="game-end" options={IN_GAME} />
         <Stack.Screen name="room/[code]" options={IN_GAME} />
       </Stack>

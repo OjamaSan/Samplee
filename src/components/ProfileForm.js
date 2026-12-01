@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: theme.colors.rouge[100],
     borderRadius: 16,
-    padding: 24,
+    padding: 20,
   },
   label: {
     color: theme.colors.rouge[700],
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
   },
   input: {
     marginTop: 4,
-    marginBottom: 24,
+    marginBottom: 20,
     borderRadius: 12,
     borderWidth: 2,
     borderColor: theme.colors.rouge[300],

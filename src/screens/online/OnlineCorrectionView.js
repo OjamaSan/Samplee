@@ -9,7 +9,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
+import { AnswerChecks, PointsBadge } from '../../components/PointsBadge';
+import { getRevealAt, RevealCountdown } from '../../components/RevealCountdown';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
+import { SampleTweaks } from '../../components/SampleTweaks';
+import { StreakFlame } from '../../components/StreakFlame';
+import { nextStreak } from '../../lib/streaks';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TrackHeader } from '../../components/TrackHeader';
 import { Spacer, TwoColumns } from '../../components/TwoColumns';
@@ -18,7 +23,7 @@ import { getAnswerResult } from '../../lib/checkAnswer';
 import { useAutoPlayOnce, useSamplePlayer } from '../../lib/samplePlayback';
 import {
   getAnswersFor,
-  getStageQuestions,
+  getRoomRoundQuestions,
   goToNextCorrection,
   updateCorrection,
 } from '../../online/roomApi';
@@ -26,12 +31,23 @@ import { useOnlinePlayback } from '../../online/useOnlinePlayback';
 import { getStageTheme } from '../../theme/stageTheme';
 import { theme } from '../../theme/theme';
 
-export function OnlineCorrectionView({ code, room, uid, isHost, players, question }) {
-  const stageTheme = getStageTheme(question.stageId);
+/**
+ * - streaksBefore : { [uid]: bonnes réponses d'affilée avant cette question }
+ */
+export function OnlineCorrectionView({
+  code,
+  room,
+  uid,
+  isHost,
+  players,
+  question,
+  streaksBefore = {},
+}) {
+  const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
   const { isWide } = useLayout();
 
-  const questions = getStageQuestions(room.stageId);
+  const questions = getRoomRoundQuestions(room);
   const questionNumber = (room.correctionIndex ?? 0) + 1;
   const isLast = questionNumber >= questions.length;
 
@@ -111,6 +127,8 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
     <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
       {players.map((player, index) => {
         const result = results[player.id];
+        const before = streaksBefore[player.id] ?? 0;
+        const streak = isRevealed ? nextStreak(before, result.score) : before;
         return (
           <View key={player.id}>
             <OnlinePlayerRow
@@ -118,6 +136,12 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
               isMe={player.id === uid}
               textColor={stageTheme.cardText}
               avatarSize={40}
+              nameAccessory={<StreakFlame streak={streak} />}
+              below={
+                isRevealed && (
+                  <AnswerChecks result={result} color={stageTheme.cardText} />
+                )
+              }
               right={
                 <View style={styles.rightZone}>
                   {isRevealed && (
@@ -125,21 +149,14 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
                       style={[styles.answerText, { color: stageTheme.cardText }]}
                       numberOfLines={2}
                     >
-                      {formatAnswerWithResult(answers[player.id], result)}
+                      {formatAnswer(answers[player.id])}
                     </Text>
                   )}
-                  <View
-                    style={[
-                      styles.scoreBadge,
-                      { backgroundColor: stageTheme.palette[700] },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.scoreText, { color: stageTheme.cardBackground }]}
-                    >
-                      {isRevealed ? `+${result.score}` : '?'}
-                    </Text>
-                  </View>
+                  <PointsBadge
+                    score={isRevealed ? result.score : null}
+                    palette={stageTheme.palette}
+                    delay={index * 120}
+                  />
                 </View>
               }
             />
@@ -173,14 +190,17 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
             label={`${questionNumber}/${questions.length} · ${
               isRevealed ? 'Answer' : 'Original sample'
             }`}
+            renderCoverOverlay={(size) => (
+              <SampleTweaks text={infoText} compact={size < 150} />
+            )}
           >
-            {/* Texte bpm / pitch diffusé par l'hôte (hauteur réservée) */}
-            <Text
-              style={[styles.infoText, { color: stageTheme.primaryText }]}
-              numberOfLines={1}
-            >
-              {infoText}
-            </Text>
+            {/* Compte à rebours jusqu'à la réponse (hauteur réservée) */}
+            <RevealCountdown
+              startedAt={playback.startedAt}
+              revealAt={getRevealAt(question, playback.duration)}
+              revealed={isRevealed}
+              color={stageTheme.primaryText}
+            />
             <SamplePlayButton
               tone={tone}
               label={playLabel}
@@ -220,12 +240,10 @@ export function OnlineCorrectionView({ code, room, uid, isHost, players, questio
 
 export default OnlineCorrectionView;
 
-function formatAnswerWithResult(answer, result) {
+function formatAnswer(answer) {
   if (!answer) return 'No answer';
   if (!answer.artist && !answer.song) return "I don't know";
-  const artist = `${answer.artist || '—'} ${result.artistOk ? '✅' : '❌'}`;
-  const song = `${answer.song || '—'} ${result.songOk ? '✅' : '❌'}`;
-  return `${artist}\n${song}`;
+  return `${answer.artist || '—'}\n${answer.song || '—'}`;
 }
 
 /**
@@ -279,10 +297,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
     paddingVertical: 32,
   },
-  infoText: {
-    ...theme.typography.bodyMd,
-    minHeight: 22,
-  },
   card: {
     borderRadius: 16,
     paddingHorizontal: 16,
@@ -299,17 +313,6 @@ const styles = StyleSheet.create({
     ...theme.typography.bodySmCondensed,
     textAlign: 'right',
     flexShrink: 1,
-  },
-  scoreBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  scoreText: {
-    ...theme.typography.bodyMd,
   },
   separator: {
     height: 2,

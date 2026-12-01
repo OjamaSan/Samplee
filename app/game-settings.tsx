@@ -8,16 +8,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import GameSettingsScreen from '@/src/screens/GameSettingsScreen';
 import { usePlayers } from '@/src/context/PlayersContext';
+import { resetAllResults } from '@/src/data/roundResultsStore';
 
 const GameSettingsScreenAny = GameSettingsScreen as any;
 
 export default function GameSettingsRoute() {
-  const { settings, setSettings } = usePlayers() as any;
+  const { settings, setSettings, mode } = usePlayers() as any;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <GameSettingsScreenAny
         settings={settings}
+        // One device : pas de limite de temps (réponses à tour de rôle)
+        showTimeLimit={mode === 'single'}
         confirmLabel="Choose a stage"
         onBack={() => {
           if (router.canGoBack()) router.back();
@@ -25,6 +28,8 @@ export default function GameSettingsRoute() {
         }}
         onConfirm={(next: any) => {
           setSettings(next);
+          // Nouvelle partie : on repart sans aucune manche jouée
+          resetAllResults();
           router.push('/stage-select');
         }}
       />
