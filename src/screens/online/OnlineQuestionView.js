@@ -9,6 +9,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +21,8 @@ import { isPerQuestionCorrection } from '../../config/gameConfig';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
 import { QuestionPrompt } from '../../components/QuestionPrompt';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
+import { StreakFlame } from '../../components/StreakFlame';
+import { useUrgentShake } from '../../lib/useUrgentShake';
 import { ScreenContainer } from '../../components/ScreenContainer';
 import { TrackHeader } from '../../components/TrackHeader';
 import { Spacer, TwoColumns } from '../../components/TwoColumns';
@@ -46,6 +49,7 @@ import { theme } from '../../theme/theme';
 /**
  * - players : joueurs qui répondent (sans l'hôte s'il est maître du jeu)
  * - timeLimit : secondes pour répondre, ou null
+ * - streaks : { [uid]: bonnes réponses d'affilée } (voir lib/streaks)
  */
 export function OnlineQuestionView({
   code,
@@ -55,6 +59,7 @@ export function OnlineQuestionView({
   players,
   timeLimit = null,
   question,
+  streaks = {},
 }) {
   const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
@@ -92,6 +97,7 @@ export function OnlineQuestionView({
   const offset = useServerTimeOffset();
   const countdown = useCountdown(getTimerEndsAt(room, question.id), offset);
   const timeUp = countdown.isOver;
+  const shakeStyle = useUrgentShake(countdown);
   const allAnswered = timeUp || missingCount === 0;
 
   // L'hôte lance le compte à rebours quand l'extrait a été lu jusqu'au bout
@@ -327,6 +333,7 @@ export function OnlineQuestionView({
               isMe={player.id === uid}
               textColor={stageTheme.cardText}
               avatarSize={36}
+              nameAccessory={<StreakFlame streak={streaks[player.id] ?? 0} />}
               right={
                 <AnswerStatusBadge
                   size={28}
@@ -406,6 +413,7 @@ export function OnlineQuestionView({
   );
 
   return (
+    <Animated.View style={[styles.shakeRoot, shakeStyle]}>
     <ScreenContainer
       scroll
       wide
@@ -434,6 +442,7 @@ export function OnlineQuestionView({
         right={
           <>
             <QuestionPrompt
+              question={question}
               stageTheme={stageTheme}
               timeLimit={timeLimit}
               countdown={countdown}
@@ -446,6 +455,7 @@ export function OnlineQuestionView({
         }
       />
     </ScreenContainer>
+    </Animated.View>
   );
 }
 
@@ -457,6 +467,9 @@ function formatAnswer(answer) {
 }
 
 const styles = StyleSheet.create({
+  shakeRoot: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: 20,

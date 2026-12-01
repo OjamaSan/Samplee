@@ -7,9 +7,12 @@ import CorrectionQuestionScreen from '@/src/screens/CorrectionQuestionScreen';
 import { getQuestionResults, getRound } from '@/src/data/roundResultsStore';
 import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 import { getRoundQuestions } from '@/src/lib/rounds';
+import { getLocalStreaks } from '@/src/lib/streaks';
+import { usePlayers } from '@/src/context/PlayersContext';
 
 export default function CorrectionRoute() {
   const router = useRouter();
+  const { players } = usePlayers() as any;
   const params = useLocalSearchParams<{
     roundId?: string;
     questionIndex?: string;
@@ -36,6 +39,11 @@ export default function CorrectionRoute() {
   }
 
   const isLast = index + 1 >= questions.length;
+  const streaksBefore = getLocalStreaks(
+    roundId,
+    index,
+    players.map((p: any) => p.id)
+  );
 
   const handleNext = () => {
     if (!isLast) {
@@ -61,6 +69,7 @@ export default function CorrectionRoute() {
       stageId={round.stageId}
       question={question}
       answersByPlayer={answersByPlayer}
+      streaksBefore={streaksBefore}
       nextLabel={isLast ? 'See scores' : 'Next question'}
       onNext={handleNext}
     />

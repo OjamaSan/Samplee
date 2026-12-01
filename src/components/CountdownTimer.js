@@ -6,11 +6,11 @@
 //  - terminé : "Time's up!"
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text } from 'react-native';
+import { USE_NATIVE_DRIVER } from '../lib/motion';
+import { getUrgentSecond } from '../lib/useUrgentShake';
 import { theme } from '../theme/theme';
-
-const URGENT_MS = 5000;
 
 function formatSeconds(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60);
@@ -26,7 +26,23 @@ function formatSeconds(totalSeconds) {
  */
 export function CountdownTimer({ timeLimit, countdown, palette, style }) {
   const { started, remainingMs, isOver } = countdown;
-  const urgent = started && !isOver && remainingMs <= URGENT_MS;
+  const urgentSecond = getUrgentSecond(countdown);
+  const urgent = urgentSecond != null;
+
+  // Dernières secondes : la pastille "bat" à chaque seconde
+  const beat = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (urgentSecond == null) return undefined;
+    beat.setValue(1.18);
+    const anim = Animated.spring(beat, {
+      toValue: 1,
+      friction: 4,
+      tension: 180,
+      useNativeDriver: USE_NATIVE_DRIVER,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [urgentSecond, beat]);
 
   const label = isOver
     ? "Time's up!"
@@ -37,8 +53,12 @@ export function CountdownTimer({ timeLimit, countdown, palette, style }) {
   const borderColor = isOver || urgent ? theme.colors.rouge[100] : palette[700];
 
   return (
-    <View
-      style={[styles.pill, { backgroundColor, borderColor }, style]}
+    <Animated.View
+      style={[
+        styles.pill,
+        { backgroundColor, borderColor, transform: [{ scale: beat }] },
+        style,
+      ]}
       accessibilityRole="timer"
       accessibilityLabel={
         isOver
@@ -50,7 +70,7 @@ export function CountdownTimer({ timeLimit, countdown, palette, style }) {
     >
       <Ionicons name={isOver ? 'alarm' : 'timer-outline'} size={20} color={color} />
       <Text style={[styles.text, { color }]}>{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 

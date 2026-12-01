@@ -117,8 +117,41 @@ const ARTIST_ALIASES = Object.fromEntries(
    ARTIST CHECK
 ========================= */
 
+// Noms acceptés pour un artiste officiel : son nom et ses alias
+function artistNames(officialArtist) {
+  return [officialArtist, ...(ARTIST_ALIASES[compact(officialArtist)] || [])];
+}
+
+/**
+ * Plusieurs artistes écrits à la suite, sans séparateur :
+ * "david guetta neyo" pour "David Guetta ft. Ne-YO & Akon".
+ * Vrai si les mots du joueur se découpent entièrement en noms d'artistes
+ * officiels (chacun avec la tolérance habituelle aux fautes de frappe).
+ * Tous les mots doivent correspondre à un artiste officiel : on ne peut
+ * pas citer une liste de noms au hasard en espérant tomber juste.
+ */
+function isArtistSequence(userPart, officialArtists) {
+  const w = words(userPart);
+  if (w.length < 2) return false;
+  const names = officialArtists.flatMap(artistNames);
+
+  // covered[i] : les i premiers mots se découpent en noms officiels
+  const covered = new Array(w.length + 1).fill(false);
+  covered[0] = true;
+  for (let i = 0; i < w.length; i++) {
+    if (!covered[i]) continue;
+    for (let j = i + 1; j <= w.length; j++) {
+      const chunk = w.slice(i, j).join(' ');
+      if (names.some((name) => isCloseMatch(chunk, name))) covered[j] = true;
+    }
+  }
+  return covered[w.length];
+}
+
 // Vrai si le joueur a cité au moins un des artistes officiels
 // (ex : "Snoop Dogg" suffit pour "Dr Dre ft. Snoop Dogg").
+// Les traits d'union des pseudos peuvent être remplacés par un espace ou
+// supprimés ("Ne-YO", "ne yo", "neyo") : la comparaison ignore les deux.
 function isArtistCorrect(userArtist, correctArtist) {
   if (!userArtist || !correctArtist) return false;
 
@@ -128,12 +161,11 @@ function isArtistCorrect(userArtist, correctArtist) {
   const userArtists = splitArtists(userArtist, USER_SEPARATORS);
   const officialArtists = splitArtists(correctArtist, OFFICIAL_SEPARATORS);
 
-  return userArtists.some((ua) =>
-    officialArtists.some((oa) => {
-      if (isCloseMatch(ua, oa)) return true;
-      const aliases = ARTIST_ALIASES[compact(oa)] || [];
-      return aliases.some((alias) => isCloseMatch(ua, alias));
-    })
+  return userArtists.some(
+    (ua) =>
+      officialArtists.some((oa) =>
+        artistNames(oa).some((name) => isCloseMatch(ua, name))
+      ) || isArtistSequence(ua, officialArtists)
   );
 }
 
@@ -231,8 +263,15 @@ function isCloseWordSequence(given, expected) {
    SONG CHECK
 ========================= */
 
+// Un trait d'union compte comme un espace ou comme rien du tout :
+// "Hey-Ya", "Hey Ya" et "Heyya" sont équivalents, même avec des mots en plus.
 function isSongVariantCorrect(userSong, title) {
-  return isCloseMatch(userSong, title) || isCloseWordSequence(userSong, title);
+  const spaced = (title || '').replace(/-/g, ' ');
+  return (
+    isCloseMatch(userSong, title) ||
+    isCloseWordSequence(userSong, title) ||
+    (spaced !== title && isCloseWordSequence(userSong, spaced))
+  );
 }
 
 // Un titre officiel avec une partie entre parenthèses, comme

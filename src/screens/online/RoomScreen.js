@@ -29,6 +29,7 @@ import {
   getLastRoundDifficulty,
   getCurrentQuestion,
   getPlayerList,
+  getRoomRoundQuestions,
   getRoomSettings,
   joinRoom,
   leaveRoom,
@@ -42,6 +43,8 @@ import {
   usePresence,
   useRoom,
 } from '../../online/roomApi';
+import { isPerQuestionCorrection, MAX_POINTS_PER_QUESTION } from '../../config/gameConfig';
+import { getRoomStreaks } from '../../lib/streaks';
 import { theme } from '../../theme/theme';
 import GameEndScreen from '../GameEndScreen';
 import { GameSettingsScreen } from '../GameSettingsScreen';
@@ -226,6 +229,12 @@ export function RoomScreen({ code, onExit }) {
           players={competitors}
           timeLimit={settings.timeLimit}
           question={question}
+          // Séries sur les questions déjà corrigées seulement
+          streaks={getRoomStreaks(
+            room,
+            isPerQuestionCorrection() ? room.questionIndex ?? 0 : 0,
+            competitors.map((p) => p.id)
+          )}
         />
       );
     }
@@ -253,6 +262,11 @@ export function RoomScreen({ code, onExit }) {
           isHost={isHost}
           players={competitors}
           question={question}
+          streaksBefore={getRoomStreaks(
+            room,
+            room.correctionIndex ?? 0,
+            competitors.map((p) => p.id)
+          )}
         />
       );
     }
@@ -263,6 +277,7 @@ export function RoomScreen({ code, onExit }) {
           stageId={room.stageId}
           players={competitors}
           scores={computeScores(room, competitors, room.roundId)}
+          maxScore={getRoomRoundQuestions(room).length * MAX_POINTS_PER_QUESTION}
           onNextStage={isHost ? () => setPhase(code, 'stageSelect') : undefined}
           onEndGame={isHost ? () => setPhase(code, 'gameEnd') : undefined}
         />
@@ -273,6 +288,12 @@ export function RoomScreen({ code, onExit }) {
         <GameEndScreen
           players={competitors}
           scores={computeScores(room, competitors)}
+          maxScore={
+            Object.keys(room.rounds ?? {}).reduce(
+              (sum, rid) => sum + getRoomRoundQuestions(room, rid).length,
+              0
+            ) * MAX_POINTS_PER_QUESTION
+          }
           onPlayAgain={isHost ? () => playAgain(code) : undefined}
           onBackToMenu={handleLeave}
         />

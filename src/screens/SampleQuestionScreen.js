@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from 'react';
 import {
+  Animated,
   View,
   Text,
   StyleSheet,
@@ -11,6 +12,8 @@ import {
 import { AnswerStatusBadge } from '@/src/components/AnswerStatusBadge';
 import { QuestionPrompt } from '@/src/components/QuestionPrompt';
 import { useCountdown } from '@/src/lib/useCountdown';
+import { useUrgentShake } from '@/src/lib/useUrgentShake';
+import { StreakFlame } from '@/src/components/StreakFlame';
 import { ScreenContainer } from '@/src/components/ScreenContainer';
 import { TrackHeader } from '@/src/components/TrackHeader';
 import { Spacer, TwoColumns } from '@/src/components/TwoColumns';
@@ -44,6 +47,7 @@ function getAvatarSource(avatarId) {
  *     audioSource: any,
  *   }
  * - questionNumber, questionCount : position dans la manche (1/5…)
+ * - streaks? : { [playerId]: bonnes réponses d'affilée } (voir lib/streaks)
  * - onNext: ({ questionId, answersByPlayer }) => void
  */
 export function SampleQuestionScreen({
@@ -51,12 +55,15 @@ export function SampleQuestionScreen({
   question,
   questionNumber,
   questionCount,
+  streaks = {},
   onNext,
   nextLabel = 'Next question',
 }) {
-  const { players, settings } = usePlayers();
+  const { players, settings, mode } = usePlayers();
   const { isWide } = useLayout();
-  const timeLimit = settings?.timeLimit ?? null;
+  // Limite de temps en solo seulement : en One device, les joueurs
+  // répondent à tour de rôle (réglage masqué, voir GameSettingsScreen)
+  const timeLimit = mode === 'single' ? settings?.timeLimit ?? null : null;
   // Un seul joueur : sa saisie est ouverte d'office
   const isSolo = players.length === 1;
 
@@ -118,6 +125,7 @@ export function SampleQuestionScreen({
     timerStartedAt != null ? timerStartedAt + timeLimit * 1000 : null
   );
   const timeUp = countdown.isOver;
+  const shakeStyle = useUrgentShake(countdown);
 
   // Temps écoulé : ce qui est en cours de saisie est gardé, les joueurs
   // qui n'ont pas répondu n'ont pas de réponse, et on ne peut plus rien changer.
@@ -171,8 +179,15 @@ export function SampleQuestionScreen({
     commitAnswer(playerId, artist, song);
   };
 
-  // "I don't know" : réponse vide, 0 point, mais le joueur est compté comme ayant répondu
+  // "I don't know" : réponse vide, 0 point, mais le joueur est compté comme ayant répondu.
+  // Si le joueur avait déjà donné une réponse (il est passé par "Change"),
+  // on la garde telle quelle : "I don't know" ne l'efface pas.
   const handleSkipAnswer = (playerId) => {
+    const previous = answersByPlayer[playerId];
+    if (previous?.hasSubmitted && (previous.artist || previous.song)) {
+      setActivePlayerId(null);
+      return;
+    }
     commitAnswer(playerId, '', '');
   };
 
@@ -209,15 +224,18 @@ export function SampleQuestionScreen({
                     <View style={styles.avatarPlaceholder} />
                   )}
                   <View style={styles.playerTexts}>
-                    <Text
-                      style={[
-                        styles.playerName,
-                        { color: stageTheme.cardText },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {player.name}
-                    </Text>
+                    <View style={styles.nameRow}>
+                      <Text
+                        style={[
+                          styles.playerName,
+                          { color: stageTheme.cardText },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {player.name}
+                      </Text>
+                      <StreakFlame streak={streaks[player.id] ?? 0} />
+                    </View>
                     {hasAnswer && (
                       <Text style={styles.answeredText}>Answered</Text>
                     )}
@@ -360,6 +378,7 @@ export function SampleQuestionScreen({
   const isInInputMode = activePlayerId != null;
 
   return (
+    <Animated.View style={[styles.shakeRoot, shakeStyle]}>
     <ScreenContainer
       scroll
       wide
@@ -392,6 +411,7 @@ export function SampleQuestionScreen({
         right={
           <>
             <QuestionPrompt
+              question={question}
               stageTheme={stageTheme}
               timeLimit={timeLimit}
               countdown={countdown}
@@ -414,12 +434,16 @@ export function SampleQuestionScreen({
         }
       />
     </ScreenContainer>
+    </Animated.View>
   );
 }
 
 export default SampleQuestionScreen;
 
 const styles = StyleSheet.create({
+  shakeRoot: {
+    flex: 1,
+  },
   content: {
     flexGrow: 1,
     paddingHorizontal: 20,
@@ -468,6 +492,10 @@ const styles = StyleSheet.create({
   playerName: {
     ...theme.typography.bodyMd,
     flexShrink: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   statusBadge: {
     marginLeft: 8,

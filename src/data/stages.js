@@ -19,6 +19,8 @@ export const STAGE_TYPES = [
 ];
 
 // avatarIds : voir src/data/avatars.js
+// illustration : objet dessiné au fond de la carte (voir StageIllustration) :
+// appareil d'écoute de la décennie, ou instrument typique du genre
 export const STAGES = [
   // ---------- Tout le pool (dans les deux onglets) ----------
   {
@@ -39,6 +41,7 @@ export const STAGES = [
     filter: { genre: 'rnb' },
     title: 'RnB',
     colorFamily: 'turquoise',
+    illustration: 'bass',
     avatarIds: ['rnb_01', 'rnb_02'],
   },
   {
@@ -47,6 +50,7 @@ export const STAGES = [
     filter: { genre: 'house' },
     title: 'House',
     colorFamily: 'cobalt',
+    illustration: 'drumMachine',
     avatarIds: ['hs_01', 'hs_02'],
   },
   {
@@ -55,6 +59,7 @@ export const STAGES = [
     filter: { genre: 'pop' },
     title: 'Pop',
     colorFamily: 'green',
+    illustration: 'microphone',
     avatarIds: ['pop_01', 'pop_02'],
   },
   {
@@ -63,6 +68,7 @@ export const STAGES = [
     filter: { genre: 'edm' },
     title: 'EDM',
     colorFamily: 'blue',
+    illustration: 'synth',
     avatarIds: ['edm_01', 'edm_02'],
   },
   {
@@ -71,6 +77,7 @@ export const STAGES = [
     filter: { genre: 'rap' },
     title: 'Rap',
     colorFamily: 'purple',
+    illustration: 'sampler',
     avatarIds: ['rap_01', 'rap_02'],
   },
 
@@ -82,6 +89,7 @@ export const STAGES = [
     filter: { decade: '1990s' },
     title: '90s',
     colorFamily: 'purple',
+    illustration: 'boombox',
     avatarIds: ['rap_01', 'hs_02'],
   },
   {
@@ -90,6 +98,7 @@ export const STAGES = [
     filter: { decade: '2000s' },
     title: '2000s',
     colorFamily: 'turquoise',
+    illustration: 'ipod',
     avatarIds: ['rnb_01', 'pop_01'],
   },
   {
@@ -98,6 +107,7 @@ export const STAGES = [
     filter: { decade: '2010s' },
     title: '2010s',
     colorFamily: 'blue',
+    illustration: 'smartphone',
     avatarIds: ['edm_01', 'pop_02'],
   },
   {
@@ -106,6 +116,7 @@ export const STAGES = [
     filter: { decade: '2020s' },
     title: '2020s',
     colorFamily: 'lime',
+    illustration: 'earbuds',
     avatarIds: ['rap_02', 'hs_01'],
   },
 ];

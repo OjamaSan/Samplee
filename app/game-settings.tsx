@@ -13,12 +13,14 @@ import { resetAllResults } from '@/src/data/roundResultsStore';
 const GameSettingsScreenAny = GameSettingsScreen as any;
 
 export default function GameSettingsRoute() {
-  const { settings, setSettings } = usePlayers() as any;
+  const { settings, setSettings, mode } = usePlayers() as any;
 
   return (
     <SafeAreaView style={styles.safeArea}>
       <GameSettingsScreenAny
         settings={settings}
+        // One device : pas de limite de temps (réponses à tour de rôle)
+        showTimeLimit={mode === 'single'}
         confirmLabel="Choose a stage"
         onBack={() => {
           if (router.canGoBack()) router.back();

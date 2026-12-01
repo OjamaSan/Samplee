@@ -9,6 +9,7 @@ import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 import { usePlayers } from '@/src/context/PlayersContext';
 import { recordQuestionPlayed } from '@/src/lib/playHistory';
 import { getRoundQuestions } from '@/src/lib/rounds';
+import { getLocalStreaks } from '@/src/lib/streaks';
 
 export default function RoundRoute() {
   const router = useRouter();
@@ -35,6 +36,12 @@ export default function RoundRoute() {
 
   const question = questions[index];
   const perQuestion = isPerQuestionCorrection();
+  // Séries sur les questions déjà corrigées seulement
+  const streaks = getLocalStreaks(
+    roundId,
+    perQuestion ? index : 0,
+    players.map((p: any) => p.id)
+  );
 
   const handleNext = (result: { questionId: string; answersByPlayer: any }) => {
     const isLast = index + 1 >= questions.length;
@@ -74,6 +81,7 @@ export default function RoundRoute() {
       question={question}
       questionNumber={index + 1}
       questionCount={questions.length}
+      streaks={streaks}
       nextLabel={perQuestion ? 'See answer' : 'Next question'}
       onNext={handleNext}
     />

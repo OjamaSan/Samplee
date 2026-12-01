@@ -2,9 +2,18 @@
 
 import { getAnswerResult } from '@/src/lib/checkAnswer';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
+import { AnswerChecks, PointsBadge } from '../components/PointsBadge';
+import {
+  getRevealAt,
+  RevealCountdown,
+  usePlayStartTime,
+} from '../components/RevealCountdown';
 import { SamplePlayButton } from '../components/SamplePlayButton';
+import { SampleTweaks } from '../components/SampleTweaks';
+import { StreakFlame } from '../components/StreakFlame';
+import { nextStreak } from '../lib/streaks';
 import {
   useAutoPlayOnce,
   usePlaybackProgress,
@@ -35,12 +44,15 @@ function getAvatarSource(avatarId) {
  *      correctionAudioSource, correctionSteps, correctAnswer
  *    }
  *  - answersByPlayer: { [playerId]: { artist: string, song: string } }
+ *  - streaksBefore? : { [playerId]: bonnes réponses d'affilée avant cette
+ *    question } (voir lib/streaks)
  *  - onNext: () => void
  */
 export function CorrectionQuestionScreen({
   stageId,
   question,
   answersByPlayer,
+  streaksBefore = {},
   onNext,
   nextLabel = 'Next question',
 }) {
@@ -61,6 +73,7 @@ export function CorrectionQuestionScreen({
 
   // L'audio de correction démarre tout seul en arrivant sur l'écran
   useAutoPlayOnce(correction);
+  const playStartedAt = usePlayStartTime(correction.isPlaying);
 
   // "Listen again" dès que l'audio a vraiment joué (si la lecture
   // automatique est refusée, le bouton garde "Reveal answer")
@@ -70,9 +83,6 @@ export function CorrectionQuestionScreen({
   }, [correction.isPlaying]);
   const [hasRevealed, setHasRevealed] = useState(false);
   const [infoText, setInfoText] = useState('');
-
-  // mode liste / détail joueur
-  const [activePlayerId, setActivePlayerId] = useState(null);
 
   // Les étapes (bpm / pitch / reveal) suivent la position réelle de l'audio :
   // si on coupe puis relance, elles se rejouent au bon moment, et le reveal
@@ -122,6 +132,8 @@ export function CorrectionQuestionScreen({
   };
 
   // ----- rendu liste joueurs -----
+  // Après la révélation, chaque joueur voit sa réponse à côté de son nom
+  // (comme en ligne) : plus besoin d'ouvrir un détail joueur par joueur.
 
   const renderPlayersList = () => {
     return (
@@ -134,7 +146,9 @@ export function CorrectionQuestionScreen({
         {players.map((player, index) => {
           const avatarSource = getAvatarSource(player.avatarId);
           const scoreInfo = scoresByPlayer[player.id];
-          const scoreLabel = `+${scoreInfo.score}`;
+          const before = streaksBefore[player.id] ?? 0;
+          const streak = isRevealed ? nextStreak(before, scoreInfo.score) : before;
+          const answer = answersByPlayer?.[player.id];
 
           return (
             <View key={player.id}>
@@ -145,41 +159,40 @@ export function CorrectionQuestionScreen({
                   ) : (
                     <View style={styles.avatarPlaceholder} />
                   )}
-                  <Text
-                    style={[
-                      styles.playerName,
-                      { color: stageTheme.cardText },
-                    ]}
-                  >
-                    {player.name}
-                  </Text>
+                  <View style={styles.playerTexts}>
+                    <View style={styles.nameRow}>
+                      <Text
+                        style={[
+                          styles.playerName,
+                          { color: stageTheme.cardText },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {player.name}
+                      </Text>
+                      <StreakFlame streak={streak} />
+                    </View>
+                    {isRevealed && (
+                      <AnswerChecks result={scoreInfo} color={stageTheme.cardText} />
+                    )}
+                  </View>
                 </View>
 
-                <View
-                  style={[
-                    styles.scoreBadge,
-                    { backgroundColor: stageTheme.palette[700] },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.scoreText,
-                      { color: stageTheme.cardBackground },
-                    ]}
-                  >
-                    {scoreLabel}
-                  </Text>
+                <View style={styles.rightZone}>
+                  {isRevealed && (
+                    <Text
+                      style={[styles.answerText, { color: stageTheme.cardText }]}
+                      numberOfLines={2}
+                    >
+                      {formatAnswer(answer)}
+                    </Text>
+                  )}
+                  <PointsBadge
+                    score={isRevealed ? scoreInfo.score : null}
+                    palette={stageTheme.palette}
+                    delay={index * 120}
+                  />
                 </View>
-
-                <TouchableOpacity
-                  style={[
-                    styles.eyeButton,
-                    { backgroundColor: stageTheme.palette[500] },
-                  ]}
-                  onPress={() => setActivePlayerId(player.id)}
-                >
-                  <Text style={styles.eyeIcon}>👁️</Text>
-                </TouchableOpacity>
               </View>
 
               {index < players.length - 1 && (
@@ -197,64 +210,6 @@ export function CorrectionQuestionScreen({
     );
   };
 
-  const renderPlayerDetail = () => {
-    const player = players.find((p) => p.id === activePlayerId);
-    if (!player) return null;
-
-    const avatarSource = getAvatarSource(player.avatarId);
-    const ans = answersByPlayer?.[player.id] || { artist: '', song: '' };
-    const scoreInfo = scoresByPlayer[player.id];
-
-    return (
-      <View
-        style={[
-          styles.playersCard,
-          { backgroundColor: stageTheme.cardBackground },
-        ]}
-      >
-        <View style={styles.detailHeader}>
-          {avatarSource ? (
-            <Image source={avatarSource} style={styles.avatarImage} />
-          ) : (
-            <View style={styles.avatarPlaceholder} />
-          )}
-          <Text
-            style={[
-              styles.playerName,
-              { color: stageTheme.cardText },
-            ]}
-          >
-            {player.name}
-          </Text>
-        </View>
-
-        <DetailRow
-          label="Artist"
-          value={ans.artist}
-          ok={scoreInfo.artistOk}
-          color={stageTheme.cardText}
-        />
-        <DetailRow
-          label="Song"
-          value={ans.song}
-          ok={scoreInfo.songOk}
-          color={stageTheme.cardText}
-        />
-
-        <View style={styles.detailFooter}>
-          <Button
-            variant="solid"
-            tone={tone}
-            size="sm"
-            title="Back"
-            onPress={() => setActivePlayerId(null)}
-          />
-        </View>
-      </View>
-    );
-  };
-
-  const isInDetailMode = activePlayerId != null;
 
   return (
     <ScreenContainer
@@ -270,14 +225,17 @@ export function CorrectionQuestionScreen({
             coverSource={topCoverSource}
             color={stageTheme.primaryText}
             label={isRevealed ? 'Answer' : 'Original sample'}
+            renderCoverOverlay={(size) => (
+              <SampleTweaks text={infoText} compact={size < 150} />
+            )}
           >
-            {/* zone texte bpm/pitch (hauteur réservée : pas de saut) */}
-            <Text
-              style={[styles.infoText, { color: stageTheme.primaryText }]}
-              numberOfLines={1}
-            >
-              {infoText}
-            </Text>
+            {/* Compte à rebours jusqu'à la réponse (hauteur réservée) */}
+            <RevealCountdown
+              startedAt={playStartedAt}
+              revealAt={getRevealAt(question, correction.duration)}
+              revealed={isRevealed}
+              color={stageTheme.primaryText}
+            />
             <SamplePlayButton
               tone={tone}
               label={buttonLabel}
@@ -290,7 +248,7 @@ export function CorrectionQuestionScreen({
         }
         right={
           <>
-            {isInDetailMode ? renderPlayerDetail() : renderPlayersList()}
+            {renderPlayersList()}
 
             <Spacer />
 
@@ -308,19 +266,10 @@ export function CorrectionQuestionScreen({
   );
 }
 
-// Une ligne du détail : "Artist  Daft Punk  ✅ +1"
-function DetailRow({ label, value, ok, color }) {
-  return (
-    <View style={styles.detailRow}>
-      <Text style={[styles.detailLabel, { color }]}>{label}</Text>
-      <Text style={[styles.detailValue, { color }]} numberOfLines={2}>
-        {value || '—'}
-      </Text>
-      <Text style={[styles.detailResultText, { color }]}>
-        {ok ? '✅ +1' : '❌ +0'}
-      </Text>
-    </View>
-  );
+// Réponse affichée à côté du nom : artiste puis titre, sur deux lignes
+function formatAnswer(answer) {
+  if (!answer || (!answer.artist && !answer.song)) return "I don't know";
+  return `${answer.artist || '—'}\n${answer.song || '—'}`;
 }
 
 export default CorrectionQuestionScreen;
@@ -336,10 +285,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 32,
     paddingVertical: 32,
-  },
-  infoText: {
-    ...theme.typography.bodyMd,
-    minHeight: 22,
   },
   playersCard: {
     borderRadius: 16,
@@ -374,58 +319,28 @@ const styles = StyleSheet.create({
     ...theme.typography.bodyMd,
     flexShrink: 1,
   },
-  scoreBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 999,
+  playerTexts: {
+    flex: 1,
+    minWidth: 0,
+  },
+  nameRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginHorizontal: 8,
-  },
-  scoreText: {
-    ...theme.typography.bodyMd,
-  },
-  eyeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  eyeIcon: {
-    fontSize: 18,
   },
   playerSeparator: {
     height: 2,
     marginVertical: 8,
   },
-  detailHeader: {
+  // Réponse du joueur (après révélation) + badge de points, à droite du nom
+  rightZone: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    flexShrink: 1,
+    maxWidth: '60%',
   },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  detailLabel: {
+  answerText: {
     ...theme.typography.bodySmCondensed,
-    textTransform: 'uppercase',
-    opacity: 0.8,
-    width: 56,
-  },
-  detailValue: {
-    ...theme.typography.bodyMd,
-    flex: 1,
-    minWidth: 0,
-    marginRight: 8,
-  },
-  detailResultText: {
-    ...theme.typography.bodyMd,
-  },
-  detailFooter: {
-    marginTop: 12,
-    alignItems: 'center',
+    textAlign: 'right',
+    flexShrink: 1,
   },
 });

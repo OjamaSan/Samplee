@@ -13,6 +13,9 @@ export const CORRECTION_MODE = 'perQuestion';
 
 export const isPerQuestionCorrection = () => CORRECTION_MODE === 'perQuestion';
 
+/** Points max par question : 1 pour l'artiste + 1 pour le titre. */
+export const MAX_POINTS_PER_QUESTION = 2;
+
 // ---------- Types de partie ----------
 
 /**

@@ -47,6 +47,8 @@ const HOST_ROLE_OPTIONS = [
  * Props :
  *  - settings : réglages de départ (voir gameConfig)
  *  - showHostRole : affiche le choix du rôle de l'hôte (parties en ligne)
+ *  - showTimeLimit : affiche la limite de temps (pas en One device : les
+ *    joueurs répondent à tour de rôle, le dernier aurait moins de temps)
  *  - confirmLabel : libellé du bouton principal
  *  - onConfirm(settings) : réglages validés
  *  - onBack()
@@ -55,6 +57,7 @@ const HOST_ROLE_OPTIONS = [
 export function GameSettingsScreen({
   settings: initialSettings,
   showHostRole = false,
+  showTimeLimit = true,
   confirmLabel = 'Continue',
   onConfirm,
   onBack,
@@ -84,7 +87,7 @@ export function GameSettingsScreen({
   const handleConfirm = () => {
     onConfirm?.(
       normalizeSettings({
-        timeLimit: timeLimitOn ? clampTimeLimit(secondsText) : null,
+        timeLimit: showTimeLimit && timeLimitOn ? clampTimeLimit(secondsText) : null,
         stageLength,
         hostRole,
       })
@@ -130,55 +133,57 @@ export function GameSettingsScreen({
       </View>
 
       {/* Limite de temps */}
-      <View style={styles.card}>
-        <View style={styles.switchRow}>
-          <View style={styles.switchTexts}>
-            <Text style={[theme.typography.headingSm, styles.cardTitle]}>
-              Time limit
-            </Text>
-            <Text style={styles.cardText}>
-              Players must answer before the countdown ends.
-            </Text>
-          </View>
-          <Switch
-            value={timeLimitOn}
-            onValueChange={setTimeLimitOn}
-            trackColor={{
-              false: theme.colors.rouge[300],
-              true: theme.colors.green[500],
-            }}
-            thumbColor={theme.colors.rouge[100]}
-            // Web : couleur du rond quand l'interrupteur est activé
-            activeThumbColor={theme.colors.rouge[100]}
-            accessibilityLabel="Time limit"
-          />
-        </View>
-
-        {timeLimitOn && (
-          <View style={styles.secondsBlock}>
-            <View style={styles.secondsRow}>
-              <TextInput
-                value={secondsText}
-                onChangeText={(text) => setSecondsText(text.replace(/[^0-9]/g, ''))}
-                onBlur={handleSecondsBlur}
-                keyboardType="number-pad"
-                inputMode="numeric"
-                maxLength={3}
-                style={[styles.secondsInput, !secondsValid && styles.inputInvalid]}
-                accessibilityLabel="Time limit in seconds"
-                selectTextOnFocus
-              />
-              <Text style={[theme.typography.bodyMd, styles.secondsUnit]}>
-                seconds per question
+      {showTimeLimit && (
+        <View style={styles.card}>
+          <View style={styles.switchRow}>
+            <View style={styles.switchTexts}>
+              <Text style={[theme.typography.headingSm, styles.cardTitle]}>
+                Time limit
+              </Text>
+              <Text style={styles.cardText}>
+                Players must answer before the countdown ends.
               </Text>
             </View>
-            <Text style={styles.hintText}>
-              Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
-              starts once the sample has been played to the end.
-            </Text>
+            <Switch
+              value={timeLimitOn}
+              onValueChange={setTimeLimitOn}
+              trackColor={{
+                false: theme.colors.rouge[300],
+                true: theme.colors.green[500],
+              }}
+              thumbColor={theme.colors.rouge[100]}
+              // Web : couleur du rond quand l'interrupteur est activé
+              activeThumbColor={theme.colors.rouge[100]}
+              accessibilityLabel="Time limit"
+            />
           </View>
-        )}
-      </View>
+
+          {timeLimitOn && (
+            <View style={styles.secondsBlock}>
+              <View style={styles.secondsRow}>
+                <TextInput
+                  value={secondsText}
+                  onChangeText={(text) => setSecondsText(text.replace(/[^0-9]/g, ''))}
+                  onBlur={handleSecondsBlur}
+                  keyboardType="number-pad"
+                  inputMode="numeric"
+                  maxLength={3}
+                  style={[styles.secondsInput, !secondsValid && styles.inputInvalid]}
+                  accessibilityLabel="Time limit in seconds"
+                  selectTextOnFocus
+                />
+                <Text style={[theme.typography.bodyMd, styles.secondsUnit]}>
+                  seconds per question
+                </Text>
+              </View>
+              <Text style={styles.hintText}>
+                Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
+                starts once the sample has been played to the end.
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {/* Rôle de l'hôte */}
       {showHostRole && (
@@ -220,7 +225,7 @@ export function GameSettingsScreen({
           tone="green"
           size="lg"
           onPress={handleConfirm}
-          disabled={busy || (timeLimitOn && !secondsValid)}
+          disabled={busy || (showTimeLimit && timeLimitOn && !secondsValid)}
         />
       </View>
 
