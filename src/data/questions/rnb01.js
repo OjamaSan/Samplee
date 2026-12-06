@@ -3,7 +3,7 @@
 export const RNB01_QUESTIONS = [
   {
     id: 'beyonce-crazy-in-love',
-    genre: 'rnb',
+    genre: ['rnb', 'pop'],
     decade: '2000s',
     difficulty: 1,
     title: 'The Chi-Lites - Are You My Woman (Tell Me So) (1970)',
@@ -44,7 +44,7 @@ export const RNB01_QUESTIONS = [
   },
   {
     id: 'jay-z-empire-state-of-mind',
-    genre: 'rnb',
+    genre: ['rap', 'rnb'],
     decade: '2000s',
     difficulty: 1,
     title: 'The Moments - Love on a Two-Way Street (1968)',
@@ -65,7 +65,7 @@ export const RNB01_QUESTIONS = [
   },
   {
     id: 'estelle-american-boy',
-    genre: 'rnb',
+    genre: ['rnb', 'pop'],
     decade: '2000s',
     difficulty: 1,
     title: 'Will.I.Am - Impatient (2007)',
@@ -85,7 +85,7 @@ export const RNB01_QUESTIONS = [
   },
   {
     id: 'jason-derulo-talk-dirty',
-    genre: 'rnb',
+    genre: ['rnb', 'rap'],
     decade: '2010s',
     difficulty: 1,
     title: 'Balkan Beat Box - Hermetico (2007)',

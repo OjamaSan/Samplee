@@ -1,24 +1,22 @@
 // src/components/QuestionPrompt.js
 //
-// Intitulé de la question ("What 2008 song uses this sample ?", avec
-// l'année de la réponse attendue pour aider) et, si la partie
-// a une limite de temps, le compte à rebours à sa droite.
+// Intitulé de la question et, si la partie a une limite de temps, le
+// compte à rebours à sa droite. Pas d'année dans l'intitulé : un sample
+// peut avoir été repris par plusieurs morceaux de différentes années, tous
+// acceptés (voir acceptedAnswers).
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { parseTrackTitle } from '../lib/trackTitle';
 import { theme } from '../theme/theme';
 import { CountdownTimer } from './CountdownTimer';
 
 /**
  * Props :
- *  - question : question en cours (l'année vient de answerTitle)
  *  - stageTheme : voir getStageTheme
  *  - timeLimit : secondes, ou null (pas de compte à rebours)
  *  - countdown : retour de useCountdown
  */
-export function QuestionPrompt({ question, stageTheme, timeLimit, countdown }) {
-  const { year } = parseTrackTitle(question?.answerTitle);
+export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -29,7 +27,7 @@ export function QuestionPrompt({ question, stageTheme, timeLimit, countdown }) {
             { color: stageTheme.primaryText },
           ]}
         >
-          {year ? `What ${year} song uses this sample ?` : 'What song uses this sample ?'}
+          What song uses this sample ?
         </Text>
         {timeLimit != null && (
           <CountdownTimer

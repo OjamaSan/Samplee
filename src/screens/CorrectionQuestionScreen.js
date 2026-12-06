@@ -3,12 +3,12 @@
 import { getAnswerResult } from '@/src/lib/checkAnswer';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { Button } from '../components/Button';
+import { CorrectionNav } from '../components/CorrectionNav';
 import { AnswerChecks, PointsBadge } from '../components/PointsBadge';
 import {
   getRevealAt,
-  RevealCountdown,
   usePlayStartTime,
+  useRevealSeconds,
 } from '../components/RevealCountdown';
 import { SamplePlayButton } from '../components/SamplePlayButton';
 import { SampleTweaks } from '../components/SampleTweaks';
@@ -20,6 +20,7 @@ import {
   useSamplePlayer,
 } from '../lib/samplePlayback';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { AlsoAccepted } from '../components/AlsoAccepted';
 import { TrackHeader } from '../components/TrackHeader';
 import { Spacer, TwoColumns } from '../components/TwoColumns';
 import { useLayout } from '../lib/useLayout';
@@ -126,6 +127,19 @@ export function CorrectionQuestionScreen({
 
   const buttonLabel = hasPlayedOnce ? 'Listen again' : 'Reveal answer';
 
+  // Compte à rebours affiché sur "Next question" tant qu'il est désactivé
+  const revealSeconds = useRevealSeconds({
+    startedAt: playStartedAt,
+    revealAt: getRevealAt(question, correction.duration),
+    revealed: isRevealed,
+  });
+
+  // "Show answer now" : réponse et points tout de suite. L'audio continue,
+  // l'hôte peut le couper ou passer à la suite.
+  const handleRevealNow = () => {
+    setHasRevealed(true);
+  };
+
   const handleNext = () => {
     correction.stop();
     onNext?.();
@@ -220,31 +234,32 @@ export function CorrectionQuestionScreen({
     >
       <TwoColumns
         left={
-          <TrackHeader
-            title={topTitle}
-            coverSource={topCoverSource}
-            color={stageTheme.primaryText}
-            label={isRevealed ? 'Answer' : 'Original sample'}
-            renderCoverOverlay={(size) => (
-              <SampleTweaks text={infoText} compact={size < 150} />
-            )}
-          >
-            {/* Compte à rebours jusqu'à la réponse (hauteur réservée) */}
-            <RevealCountdown
-              startedAt={playStartedAt}
-              revealAt={getRevealAt(question, correction.duration)}
-              revealed={isRevealed}
+          <View>
+            <TrackHeader
+              title={topTitle}
+              coverSource={topCoverSource}
               color={stageTheme.primaryText}
-            />
-            <SamplePlayButton
-              tone={tone}
-              label={buttonLabel}
-              isPlaying={correction.isPlaying}
-              progress={correctionProgress}
-              onPlay={handleRevealOrListen}
-              onStop={correction.stop}
-            />
-          </TrackHeader>
+              label={isRevealed ? 'Answer' : 'Original sample'}
+              renderCoverOverlay={(size) => (
+                <SampleTweaks text={infoText} compact={size < 150} />
+              )}
+            >
+              <SamplePlayButton
+                tone={tone}
+                label={buttonLabel}
+                isPlaying={correction.isPlaying}
+                progress={correctionProgress}
+                onPlay={handleRevealOrListen}
+                onStop={correction.stop}
+              />
+            </TrackHeader>
+            {isRevealed && (
+              <AlsoAccepted
+                answers={question.acceptedAnswers}
+                color={stageTheme.primaryText}
+              />
+            )}
+          </View>
         }
         right={
           <>
@@ -252,12 +267,13 @@ export function CorrectionQuestionScreen({
 
             <Spacer />
 
-            <Button
-              variant="light"
+            <CorrectionNav
               tone={tone}
-              size="lg"
-              title={nextLabel}
-              onPress={handleNext}
+              nextLabel={nextLabel}
+              revealed={isRevealed}
+              revealSeconds={revealSeconds}
+              onNext={handleNext}
+              onRevealNow={handleRevealNow}
             />
           </>
         }

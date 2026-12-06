@@ -39,36 +39,41 @@ const DEFAULT_AVATAR_SPOTS = [
  * au-dessus, les objets hauts d'un côté avec les persos de l'autre…
  */
 const CARD_LAYOUTS = {
-  // Ghetto blaster posé en bas, persos au-dessus
+  // Décennies : trois persos chacune
+  // Ghetto blaster posé en bas, persos en rang au-dessus
   boombox: {
-    art: { left: 9, top: 104, size: 270 },
+    art: { left: 9, top: 118, size: 270 },
     avatars: [
-      { left: 24, top: 76, size: 96, rotate: '-6deg' },
-      { left: 166, top: 84, size: 96, rotate: '5deg' },
+      { left: 10, top: 78, size: 86, rotate: '-6deg' },
+      { left: 101, top: 70, size: 86, rotate: '3deg' },
+      { left: 192, top: 80, size: 86, rotate: '7deg' },
     ],
   },
-  // iPod debout à droite, persos en escalier à gauche
+  // iPod debout à droite, persos en zigzag à gauche
   ipod: {
     art: { left: 84, top: 78, size: 240 },
     avatars: [
-      { left: 10, top: 86, size: 104, rotate: '-6deg' },
-      { left: 30, top: 210, size: 104, rotate: '4deg' },
+      { left: 8, top: 78, size: 88, rotate: '-6deg' },
+      { left: 36, top: 172, size: 88, rotate: '5deg' },
+      { left: 8, top: 266, size: 88, rotate: '-4deg' },
     ],
   },
   // Smartphone à gauche, persos à droite (miroir de l'iPod)
   smartphone: {
     art: { left: -40, top: 84, size: 260 },
     avatars: [
-      { left: 160, top: 86, size: 108, rotate: '6deg' },
-      { left: 136, top: 214, size: 108, rotate: '-5deg' },
+      { left: 184, top: 78, size: 88, rotate: '6deg' },
+      { left: 156, top: 172, size: 88, rotate: '-5deg' },
+      { left: 184, top: 266, size: 88, rotate: '4deg' },
     ],
   },
-  // Écouteurs et étui en haut au centre, persos en bas de part et d'autre
+  // Écouteurs et étui en haut au centre, persos en rang en dessous
   earbuds: {
-    art: { left: 24, top: 70, size: 240 },
+    art: { left: 34, top: 58, size: 220 },
     avatars: [
-      { left: 8, top: 246, size: 98, rotate: '-7deg' },
-      { left: 182, top: 240, size: 98, rotate: '7deg' },
+      { left: 10, top: 272, size: 86, rotate: '-7deg' },
+      { left: 101, top: 280, size: 86, rotate: '2deg' },
+      { left: 192, top: 270, size: 86, rotate: '7deg' },
     ],
   },
   // Basse en diagonale (manche en haut à gauche), persos dans les coins libres
@@ -77,6 +82,14 @@ const CARD_LAYOUTS = {
     avatars: [
       { left: 166, top: 84, size: 108, rotate: '6deg' },
       { left: 12, top: 236, size: 108, rotate: '-6deg' },
+    ],
+  },
+  // Piano numérique en bas, persos au-dessus, de part et d'autre du pupitre
+  piano: {
+    art: { left: 0, top: 88, size: 290 },
+    avatars: [
+      { left: 16, top: 88, size: 108, rotate: '-6deg' },
+      { left: 164, top: 82, size: 108, rotate: '6deg' },
     ],
   },
   // Boîte à rythmes en bas, persos au-dessus (décalés)
@@ -95,12 +108,20 @@ const CARD_LAYOUTS = {
       { left: 24, top: 214, size: 108, rotate: '5deg' },
     ],
   },
-  // Synthé au milieu, un perso au-dessus à gauche, l'autre devant à droite
+  // Synthé en bas, persos au-dessus
   synth: {
-    art: { left: -6, top: 104, size: 300 },
+    art: { left: -6, top: 126, size: 300 },
     avatars: [
-      { left: 16, top: 80, size: 104, rotate: '-6deg' },
-      { left: 166, top: 244, size: 104, rotate: '6deg' },
+      { left: 20, top: 80, size: 106, rotate: '-6deg' },
+      { left: 162, top: 74, size: 106, rotate: '6deg' },
+    ],
+  },
+  // Bongos en bas, persos au-dessus de part et d'autre des traits de frappe
+  bongos: {
+    art: { left: 10, top: 132, size: 264 },
+    avatars: [
+      { left: 12, top: 84, size: 106, rotate: '-6deg' },
+      { left: 168, top: 80, size: 106, rotate: '6deg' },
     ],
   },
   // Sampler en bas à droite, persos sur sa gauche
@@ -119,6 +140,12 @@ function getAvatarSource(avatarId) {
   return AVATARS.find((a) => a.id === avatarId)?.source ?? null;
 }
 
+// Tête seule (fond transparent), posée sur la couleur du stage
+function getAvatarHead(avatarId) {
+  if (!avatarId) return null;
+  return AVATARS.find((a) => a.id === avatarId)?.head ?? null;
+}
+
 /**
  * - stage : voir data/stages.js
  * - stageLength : nombre de questions choisi dans les réglages ; si le
@@ -130,7 +157,6 @@ export function StageCard({ stage, stageLength }) {
   const shortened = playable && stageLength != null && trackCount < stageLength;
 
   const palette = theme.colors[stage.colorFamily] ?? theme.colors.turquoise;
-  const [avatar1, avatar2] = (stage.avatarIds || []).map(getAvatarSource);
   // Stage « Mix » : pochette en bandes de toutes les couleurs, avec un
   // collage de persos au lieu du disque
   const isMix = stage.type === 'all';
@@ -186,27 +212,41 @@ export function StageCard({ stage, stageLength }) {
             </View>
             )}
 
-            {/* Persos */}
-            {[avatar1, avatar2].map((source, i) => {
+            {/* Persos : têtes sur la couleur du stage, autant que de places */}
+            {(layout?.avatars ?? DEFAULT_AVATAR_SPOTS).map((spot, i) => {
+              const source = getAvatarHead(stage.avatarIds?.[i]);
               if (!source) return null;
-              const spot = (layout?.avatars ?? DEFAULT_AVATAR_SPOTS)[i];
+              const radius = Math.round(spot.size * 0.15);
+              // L'ombre est portée par un conteneur : sur une Image, elle
+              // n'est pas rendue partout
               return (
-                <Image
+                <View
                   key={i}
-                  source={source}
                   style={[
-                    styles.avatar,
+                    styles.avatarShadow,
                     {
                       left: spot.left,
                       top: spot.top,
                       width: spot.size,
                       height: spot.size,
-                      borderRadius: Math.round(spot.size * 0.15),
+                      borderRadius: radius,
                       transform: [{ rotate: spot.rotate }],
-                      borderColor: palette[100],
+                      boxShadow: `0px 4px 0px ${palette[900]}`,
                     },
                   ]}
-                />
+                >
+                  <Image
+                    source={source}
+                    style={[
+                      styles.avatar,
+                      {
+                        backgroundColor: palette[500],
+                        borderRadius: radius,
+                        borderColor: palette[100],
+                      },
+                    ]}
+                  />
+                </View>
               );
             })}
             </>
@@ -264,22 +304,40 @@ export default StageCard;
 const MIX_STRIPE_WIDTH = 34;
 const MIX_STRIPE_COUNT = 22;
 
-// Collage : position (dans la pochette) et inclinaison de chaque perso
+// Collage du Mix : grille de 3 colonnes × 4 rangées, emplacements dans
+// l'ordre de AVATARS (deux par genre). Les deux persos d'un même genre
+// sont placés loin l'un de l'autre pour mélanger les couleurs.
 const MIX_COLLAGE = [
-  { left: 12, top: 82, rotate: '-8deg' },
-  { left: 106, top: 74, rotate: '6deg' },
-  { left: 198, top: 86, rotate: '-4deg' },
-  { left: 40, top: 164, rotate: '5deg' },
-  { left: 132, top: 156, rotate: '-7deg' },
-  { left: 212, top: 174, rotate: '9deg' },
-  { left: 8, top: 244, rotate: '-5deg' },
-  { left: 76, top: 268, rotate: '4deg' },
-  { left: 206, top: 252, rotate: '-9deg' },
-  { left: 150, top: 292, rotate: '7deg' },
+  { left: 12, top: 74, rotate: '-8deg' }, // house
+  { left: 200, top: 218, rotate: '-9deg' }, // house
+  { left: 106, top: 72, rotate: '6deg' }, // rnb
+  { left: 106, top: 224, rotate: '4deg' }, // rnb
+  { left: 200, top: 78, rotate: '-4deg' }, // pop
+  { left: 12, top: 216, rotate: '-5deg' }, // pop
+  { left: 28, top: 148, rotate: '5deg' }, // edm
+  { left: 120, top: 288, rotate: '-6deg' }, // edm
+  { left: 120, top: 142, rotate: '-7deg' }, // rap
+  { left: 206, top: 292, rotate: '5deg' }, // rap
+  { left: 206, top: 152, rotate: '8deg' }, // reggaeton
+  { left: 28, top: 292, rotate: '7deg' }, // reggaeton
 ];
 
+// Ordre des bandes, choisi à l'œil : on évite de coller les couleurs qui se
+// ressemblent (cobalt/violet, bleu/turquoise, vert/turquoise…), y compris
+// d'une répétition du motif à la suivante. Une couleur de stage absente de
+// cette liste est ajoutée à la fin.
+const MIX_STRIPE_ORDER = ['turquoise', 'cobalt', 'blue', 'yellow', 'green', 'purple'];
+
+function getMixStripeFamilies() {
+  const themed = getThemedStageColors();
+  return [
+    ...MIX_STRIPE_ORDER.filter((f) => themed.includes(f)),
+    ...themed.filter((f) => !MIX_STRIPE_ORDER.includes(f)),
+  ];
+}
+
 function MixSleeve({ avatarIds = [] }) {
-  const families = getThemedStageColors();
+  const families = getMixStripeFamilies();
   const avatars = avatarIds.map(getAvatarSource).filter(Boolean);
 
   return (
@@ -360,10 +418,14 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
   },
-  avatar: {
+  // Ombre nette sous la vignette, comme le titre en sticker
+  avatarShadow: {
     position: 'absolute',
+  },
+  avatar: {
+    width: '100%',
+    height: '100%',
     borderWidth: 4,
-    boxShadow: '0px 6px 12px rgba(0, 0, 0, 0.22)',
   },
   // Bloc de bandes plus grand que la carte, incliné : les bords
   // restent couverts malgré la rotation

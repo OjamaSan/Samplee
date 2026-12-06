@@ -3,7 +3,7 @@
 export const EDM01_QUESTIONS = [
   {
     id: 'flo-rida-good-feeling',
-    genre: 'edm',
+    genre: ['edm', 'pop'],
     decade: '2010s',
     difficulty: 1,
     title: "Etta James - Something's Got a Hold on Me (1962)",
@@ -17,6 +17,7 @@ export const EDM01_QUESTIONS = [
     {
       artist: 'Avicii',
       song: 'Levels',
+      year: 2011,
     },
     ],
     answerTitle: 'Flo Rida – Good Feeling (2011)',
@@ -29,7 +30,7 @@ export const EDM01_QUESTIONS = [
   },
   {
     id: 'pitbull-timber',
-    genre: 'edm',
+    genre: ['edm', 'pop'],
     decade: '2010s',
     difficulty: 1,
     title: 'Lee Oskar - San Francisco Bay (1978)',
@@ -50,7 +51,7 @@ export const EDM01_QUESTIONS = [
   },
   {
     id: 'david-guetta-play-hard',
-    genre: 'edm',
+    genre: ['edm', 'pop'],
     decade: '2010s',
     difficulty: 1,
     title: 'Alice Deejay - Better Off Alone (1999)',
@@ -70,7 +71,7 @@ export const EDM01_QUESTIONS = [
   },
   {
     id: 'eric-prydz-call-on-me',
-    genre: 'edm',
+    genre: ['edm', 'house'],
     decade: '2000s',
     difficulty: 1,
     title: 'Steve Winwood - Valerie (1982)',
@@ -83,7 +84,8 @@ export const EDM01_QUESTIONS = [
     acceptedAnswers: [
     {
       artist: 'Thomas Bangalter ft. DJ Falcon',
-      song: 'Call on me',
+      song: 'Call On Me',
+      unreleased: true, // joué en live, jamais sorti
     },
     ],
     answerTitle: 'Eric Prydz – Call On Me (2004)',
