@@ -41,7 +41,7 @@ export const STAGES = [
     filter: { genre: 'rnb' },
     title: 'RnB',
     colorFamily: 'turquoise',
-    illustration: 'bass',
+    illustration: 'piano',
     avatarIds: ['rnb_01', 'rnb_02'],
   },
   {
@@ -80,9 +80,18 @@ export const STAGES = [
     illustration: 'sampler',
     avatarIds: ['rap_01', 'rap_02'],
   },
+  {
+    id: 'genre-reggaeton',
+    type: 'genre',
+    filter: { genre: 'reggaeton' },
+    title: 'Reggaeton',
+    colorFamily: 'yellow',
+    illustration: 'bongos',
+    avatarIds: ['reggaeton_01', 'reggaeton_02'],
+  },
 
   // ---------- Par décennie ----------
-  // Avatars des genres qui ont marqué la décennie
+  // Trois artistes emblématiques de chaque décennie
   {
     id: 'decade-1990s',
     type: 'decade',
@@ -90,7 +99,7 @@ export const STAGES = [
     title: '90s',
     colorFamily: 'purple',
     illustration: 'boombox',
-    avatarIds: ['rap_01', 'hs_02'],
+    avatarIds: ['rap_01', 'rap_02', 'rnb_02'], // Tupac, Biggie, Mary J. Blige
   },
   {
     id: 'decade-2000s',
@@ -99,7 +108,7 @@ export const STAGES = [
     title: '2000s',
     colorFamily: 'turquoise',
     illustration: 'ipod',
-    avatarIds: ['rnb_01', 'pop_01'],
+    avatarIds: ['rnb_01', 'hs_01', 'hs_02'], // Usher, Daft Punk
   },
   {
     id: 'decade-2010s',
@@ -108,16 +117,16 @@ export const STAGES = [
     title: '2010s',
     colorFamily: 'blue',
     illustration: 'smartphone',
-    avatarIds: ['edm_01', 'pop_02'],
+    avatarIds: ['pop_02', 'edm_01', 'edm_02'], // Ed Sheeran, Avicii, David Guetta
   },
   {
     id: 'decade-2020s',
     type: 'decade',
     filter: { decade: '2020s' },
     title: '2020s',
-    colorFamily: 'lime',
+    colorFamily: 'green',
     illustration: 'earbuds',
-    avatarIds: ['rap_02', 'hs_01'],
+    avatarIds: ['reggaeton_01', 'reggaeton_02', 'pop_01'], // Bad Bunny, Rosalía, Taylor Swift
   },
 ];
 
@@ -137,11 +146,16 @@ export function getStageById(stageId) {
   return STAGES.find((s) => s.id === stageId) ?? null;
 }
 
-/** La question correspond-elle au filtre du stage ? */
+/**
+ * La question correspond-elle au filtre du stage ? Un champ de la question
+ * peut être une liste (morceau de plusieurs genres) : il suffit qu'une des
+ * valeurs corresponde.
+ */
 export function matchesStage(stage, question) {
-  return Object.entries(stage?.filter ?? {}).every(
-    ([key, value]) => question[key] === value
-  );
+  return Object.entries(stage?.filter ?? {}).every(([key, value]) => {
+    const field = question[key];
+    return Array.isArray(field) ? field.includes(value) : field === value;
+  });
 }
 
 /** Questions du pool qui correspondent au stage. */

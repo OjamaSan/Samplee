@@ -3,7 +3,7 @@
 export const POP01_QUESTIONS = [
   {
     id: 'shakira-hips-dont-lie',
-    genre: 'pop',
+    genre: ['pop', 'reggaeton'],
     decade: '2000s',
     difficulty: 1,
     title: 'Jerry Rivera - Amore Como El Nuestro (1992)',
@@ -66,7 +66,7 @@ export const POP01_QUESTIONS = [
   },
   {
     id: 'gnarls-barkley-crazy',
-    genre: 'pop',
+    genre: ['pop', 'rnb'],
     decade: '2000s',
     difficulty: 1,
     title: 'Gian Franco Reverberi - Last Men Standing (1968)',

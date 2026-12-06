@@ -57,6 +57,14 @@ export const colors = {
     700: '#59A100',
     900: '#478100',
   },
+  yellow: {
+    100: '#FFF9EB',
+    200: '#FCEBBE',
+    300: '#F8D77A',
+    500: '#EBB42A', // jaune or
+    700: '#C68D0B',
+    900: '#916507',
+  },
   gray: {
     100: '#FBFBFB',
     200: '#E0E0E0',

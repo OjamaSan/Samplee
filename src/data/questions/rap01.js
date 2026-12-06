@@ -98,7 +98,8 @@ export const RAP01_QUESTIONS = [
     acceptedAnswers: [
     {
       artist: 'Nicki Minaj',
-      song: 'Super freaky girl',
+      song: 'Super Freaky Girl',
+      year: 2022,
     },
   ],
     answerTitle: "MC Hammer – Can't Touch This (1990)",

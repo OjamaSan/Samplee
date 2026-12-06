@@ -1,8 +1,9 @@
 // src/components/RevealCountdown.js
 //
-// Pendant l'audio de correction : "Answer in 7s", en plus de la barre de
-// progression du bouton. La ligne garde sa hauteur quand elle est vide,
-// pour que rien ne saute.
+// Pendant l'audio de correction : "Answer in 7s". Chez l'hôte, le compte à
+// rebours s'affiche sur le bouton "Next question" désactivé (voir
+// CorrectionNav) ; les autres joueurs en ligne le voient en texte. La ligne
+// garde sa hauteur quand elle est vide, pour que rien ne saute.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
@@ -33,6 +34,20 @@ export function usePlayStartTime(isPlaying) {
 }
 
 /**
+ * Secondes restantes avant la révélation (arrondies au supérieur), ou null
+ * si aucun compte à rebours n'est en cours (pas de lecture, déjà révélé…).
+ */
+export function useRevealSeconds({ startedAt, revealAt, revealed }) {
+  const endsAt =
+    !revealed && startedAt != null && revealAt != null
+      ? startedAt + revealAt * 1000
+      : null;
+  const { started, remainingMs, isOver } = useCountdown(endsAt);
+  if (!started || isOver) return null;
+  return Math.ceil(remainingMs / 1000);
+}
+
+/**
  * Props :
  *  - startedAt : début de la lecture (horloge locale, ms), ou null
  *  - revealAt : secondes, ou null
@@ -40,13 +55,8 @@ export function usePlayStartTime(isPlaying) {
  *  - color
  */
 export function RevealCountdown({ startedAt, revealAt, revealed, color }) {
-  const endsAt =
-    !revealed && startedAt != null && revealAt != null
-      ? startedAt + revealAt * 1000
-      : null;
-  const { started, remainingMs, isOver } = useCountdown(endsAt);
-  const visible = started && !isOver;
-  const seconds = visible ? Math.ceil(remainingMs / 1000) : 0;
+  const seconds = useRevealSeconds({ startedAt, revealAt, revealed });
+  const visible = seconds != null;
 
   return (
     <View style={styles.row} accessibilityLiveRegion="polite">

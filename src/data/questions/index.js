@@ -6,8 +6,15 @@
 // Chaque question porte :
 //  - id : identifiant stable « artiste-titre » du morceau à trouver.
 //    Ne jamais le renommer : l'historique des parties s'y rattache.
-//  - genre : 'rnb' | 'house' | 'pop' | 'edm' | 'rap'
+//  - genre : 'rnb' | 'house' | 'pop' | 'edm' | 'rap' | 'reggaeton', ou une
+//    liste si le morceau appartient à plusieurs genres (ex. ['pop', 'reggaeton']) :
+//    il apparaît alors dans le stage de chacun de ces genres
 //  - decade : décennie du morceau à trouver ('1990s', '2000s'…)
+//  - acceptedAnswers? : autres morceaux qui samplent le même titre, acceptés
+//    au même titre que la réponse principale et listés à la révélation
+//    ("Also accepted") : { artist, song, year } ou { artist, song,
+//    unreleased: true }. Les fautes de frappe et variantes d'écriture sont
+//    déjà tolérées par checkAnswer : pas besoin de les lister ici.
 //  - difficulty : 1 (tube que tout le monde connaît) à 3 (pour connaisseurs),
 //    selon la notoriété du morceau à trouver
 // Les fichiers restent rangés par genre, par commodité.

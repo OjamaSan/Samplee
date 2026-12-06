@@ -4,8 +4,9 @@
 //  - décennies : l'appareil d'écoute typique de l'époque
 //    (ghetto blaster, iPod, smartphone, écouteurs sans fil)
 //  - genres : un instrument / une machine typique du genre
-//    (basse, boîte à rythmes, micro, synthé, sampler)
-// Dessins en SVG, aux couleurs du stage (palette), dans un carré 240×240.
+//    (piano, basse, boîte à rythmes, micro, synthé, sampler, bongos)
+// Dessins en SVG, aux couleurs du stage (palette), dans un carré 240×240 :
+// objets dans les teintes sombres (900/700), détails dans les claires (300/100).
 
 import React from 'react';
 import Svg, { Circle, Ellipse, G, Line, Path, Rect } from 'react-native-svg';
@@ -62,21 +63,23 @@ function Ipod({ c }) {
       {/* Câble des écouteurs */}
       <Path d="M125 222 C125 238 150 236 160 250" fill="none" stroke={c[900]} strokeWidth={4} />
       {/* Boîtier */}
-      <Rect x={58} y={8} width={134} height={216} rx={22} fill={c[100]} stroke={c[900]} strokeWidth={5} />
+      <Rect x={58} y={8} width={134} height={216} rx={22} fill={c[900]} />
       {/* Écran */}
-      <Rect x={74} y={26} width={102} height={78} rx={6} fill={c[900]} />
+      <Rect x={74} y={26} width={102} height={78} rx={6} fill={c[700]} />
       <Rect x={82} y={36} width={34} height={34} rx={3} fill={c[300]} />
-      <Rect x={122} y={40} width={46} height={6} rx={3} fill={c[300]} />
-      <Rect x={122} y={52} width={34} height={6} rx={3} fill={c[700]} />
-      <Rect x={82} y={84} width={86} height={5} rx={2} fill={c[700]} />
+      <Rect x={122} y={40} width={46} height={6} rx={3} fill={c[100]} />
+      <Rect x={122} y={52} width={34} height={6} rx={3} fill={c[300]} />
+      <Rect x={82} y={84} width={86} height={5} rx={2} fill={c[900]} />
       <Rect x={82} y={84} width={50} height={5} rx={2} fill={c[300]} />
+      <Path d="M156 30 L170 30 L170 44 Z" fill={c[100]} opacity={0.7} />
       {/* Molette */}
-      <Circle cx={125} cy={162} r={46} fill={c[300]} stroke={c[700]} strokeWidth={3} />
-      <Circle cx={125} cy={162} r={17} fill={c[100]} stroke={c[700]} strokeWidth={3} />
-      <Rect x={113} y={123} width={24} height={5} rx={2} fill={c[700]} />
-      <Path d="M156 156 L166 162 L156 168 Z M166 156 L168 156 L168 168 L166 168 Z" fill={c[700]} />
-      <Path d="M94 156 L84 162 L94 168 Z M84 156 L82 156 L82 168 L84 168 Z" fill={c[700]} />
-      <Path d="M118 194 L126 199 L118 204 Z M128 194 L131 194 L131 204 L128 204 Z" fill={c[700]} />
+      <Circle cx={125} cy={162} r={46} fill={c[700]} />
+      <Circle cx={125} cy={162} r={17} fill={c[900]} />
+      <Circle cx={119} cy={156} r={4} fill={c[100]} />
+      <Rect x={113} y={123} width={24} height={5} rx={2} fill={c[300]} />
+      <Path d="M156 156 L166 162 L156 168 Z M166 156 L168 156 L168 168 L166 168 Z" fill={c[300]} />
+      <Path d="M94 156 L84 162 L94 168 Z M84 156 L82 156 L82 168 L84 168 Z" fill={c[300]} />
+      <Path d="M118 194 L126 199 L118 204 Z M128 194 L131 194 L131 204 L128 204 Z" fill={c[300]} />
     </G>
   );
 }
@@ -87,16 +90,17 @@ function Smartphone({ c }) {
       <Rect x={60} y={6} width={120} height={228} rx={22} fill={c[900]} />
       <Rect x={104} y={15} width={32} height={5} rx={2} fill={c[700]} />
       {/* Écran : appli de streaming */}
-      <Rect x={70} y={26} width={100} height={182} rx={8} fill={c[100]} />
-      <Rect x={84} y={40} width={72} height={72} rx={8} fill={c[300]} />
+      <Rect x={70} y={26} width={100} height={182} rx={8} fill={c[300]} />
+      <Rect x={84} y={40} width={72} height={72} rx={8} fill={c[700]} />
       <Path
         d="M114 60 L136 55 L136 88 A8 8 0 1 1 130 81 L130 66 L120 68 L120 93 A8 8 0 1 1 114 86 Z"
-        fill={c[700]}
+        fill={c[100]}
       />
+      <Path d="M148 30 L164 30 L164 46 Z" fill={c[100]} opacity={0.7} />
       <Rect x={84} y={122} width={52} height={6} rx={3} fill={c[900]} />
-      <Rect x={84} y={133} width={36} height={5} rx={2} fill={c[300]} />
-      <Rect x={84} y={150} width={72} height={4} rx={2} fill={c[300]} />
-      <Rect x={84} y={150} width={42} height={4} rx={2} fill={c[700]} />
+      <Rect x={84} y={133} width={36} height={5} rx={2} fill={c[700]} />
+      <Rect x={84} y={150} width={72} height={4} rx={2} fill={c[700]} />
+      <Rect x={84} y={150} width={42} height={4} rx={2} fill={c[900]} />
       <Circle cx={120} cy={182} r={14} fill={c[900]} />
       <Path d="M115 175 L127 182 L115 189 Z" fill={c[100]} />
       <Path d="M96 176 L88 182 L96 188 Z M88 176 L86 176 L86 188 L88 188 Z" fill={c[900]} />
@@ -110,19 +114,21 @@ function Earbuds({ c }) {
   // Écouteur : tête ronde, tige qui descend vers le centre (en V)
   const bud = (cx, cy, angle, mirror) => (
     <G key={cx} transform={`rotate(${angle} ${cx} ${cy})`}>
-      <Rect x={cx - 9} y={cy + 6} width={18} height={70} rx={9} fill={c[100]} stroke={c[900]} strokeWidth={4} />
-      <Ellipse cx={cx} cy={cy} rx={26} ry={27} fill={c[100]} stroke={c[900]} strokeWidth={4} />
-      <Ellipse cx={cx + (mirror ? 9 : -9)} cy={cy - 2} rx={10} ry={8} fill={c[700]} />
+      <Rect x={cx - 11} y={cy + 4} width={22} height={74} rx={11} fill={c[700]} />
+      <Ellipse cx={cx} cy={cy} rx={28} ry={29} fill={c[700]} />
+      <Ellipse cx={cx + (mirror ? 9 : -9)} cy={cy - 2} rx={10} ry={8} fill={c[900]} />
       <Rect x={cx - 3} y={cy + 66} width={6} height={6} rx={2} fill={c[300]} />
+      <Ellipse cx={cx + (mirror ? -12 : 12)} cy={cy - 14} rx={6} ry={4} fill={c[100]} />
     </G>
   );
   return (
     <G>
       {/* Étui ouvert : couvercle relevé derrière, boîtier devant */}
-      <Rect x={62} y={118} width={116} height={40} rx={16} fill={c[300]} stroke={c[900]} strokeWidth={4} transform="rotate(-10 120 138)" />
-      <Rect x={50} y={140} width={140} height={90} rx={34} fill={c[100]} stroke={c[900]} strokeWidth={5} />
-      <Rect x={66} y={150} width={108} height={10} rx={5} fill={c[300]} />
-      <Circle cx={120} cy={196} r={5} fill={c[700]} />
+      <Rect x={60} y={116} width={120} height={44} rx={18} fill={c[900]} transform="rotate(-10 120 138)" />
+      <Rect x={48} y={138} width={144} height={94} rx={36} fill={c[700]} />
+      <Rect x={66} y={150} width={108} height={10} rx={5} fill={c[900]} />
+      <Circle cx={120} cy={196} r={5} fill={c[100]} />
+      <Rect x={62} y={172} width={8} height={28} rx={4} fill={c[100]} opacity={0.6} />
       {/* Écouteurs, au-dessus de l'étui */}
       {bud(70, 44, -32, false)}
       {bud(170, 44, 32, true)}
@@ -161,6 +167,36 @@ function BassGuitar({ c }) {
       {[114, 118, 122, 126].map((x) => (
         <Line key={x} x1={x} y1={8} x2={x} y2={200} stroke={c[100]} strokeWidth={1.2} />
       ))}
+    </G>
+  );
+}
+
+function Piano({ c }) {
+  // Piano numérique droit vu de face : petit pupitre vide, clavier,
+  // caisse basse avec pieds et pédales
+  const whiteKeys = 15;
+  const whiteW = 204 / whiteKeys;
+  const blackAfter = [0, 1, 3, 4, 5, 7, 8, 10, 11, 12];
+  return (
+    <G transform="rotate(-5 120 120)">
+      {/* Pupitre (vide) */}
+      <Rect x={70} y={92} width={100} height={30} rx={4} fill={c[700]} stroke={c[900]} strokeWidth={4} />
+      <Rect x={64} y={116} width={112} height={8} rx={3} fill={c[900]} />
+      {/* Clavier */}
+      <Rect x={10} y={120} width={220} height={46} rx={5} fill={c[900]} />
+      {Array.from({ length: whiteKeys }, (_, i) => (
+        <Rect key={i} x={18 + i * whiteW} y={130} width={whiteW - 1.5} height={30} rx={2} fill={c[100]} />
+      ))}
+      {blackAfter.map((i) => (
+        <Rect key={i} x={18 + (i + 1) * whiteW - 4.5} y={130} width={8} height={18} rx={1.5} fill={c[900]} />
+      ))}
+      {/* Caisse basse, pieds et pédales */}
+      <Rect x={24} y={164} width={192} height={58} rx={4} fill={c[900]} />
+      <Rect x={38} y={172} width={164} height={34} rx={4} fill={c[700]} />
+      <Rect x={14} y={162} width={16} height={64} rx={4} fill={c[900]} />
+      <Rect x={210} y={162} width={16} height={64} rx={4} fill={c[900]} />
+      <Rect x={100} y={212} width={14} height={8} rx={3} fill={c[300]} />
+      <Rect x={126} y={212} width={14} height={8} rx={3} fill={c[300]} />
     </G>
   );
 }
@@ -285,16 +321,47 @@ function Sampler({ c }) {
   );
 }
 
+function Bongos({ c }) {
+  // Deux fûts reliés par un pont (le grand à gauche), peaux claires,
+  // et quelques traits de frappe au-dessus
+  return (
+    <G transform="rotate(-6 120 120)">
+      {/* Pont */}
+      <Rect x={112} y={118} width={34} height={26} rx={6} fill={c[700]} />
+      <Path d="M14 98 L24 202 Q66 225.4 108 202 L118 98 Z" fill={c[900]} />
+      <Path d="M22 186 Q66 209.4 110 186 L109 196 Q66 219.4 23 196 Z" fill={c[700]} />
+      <Rect x={28} y={106} width={8} height={34} rx={3} fill={c[300]} />
+      <Rect x={50} y={106} width={8} height={34} rx={3} fill={c[300]} />
+      <Rect x={74} y={106} width={8} height={34} rx={3} fill={c[300]} />
+      <Rect x={96} y={106} width={8} height={34} rx={3} fill={c[300]} />
+      <Ellipse cx={66} cy={98} rx={56} ry={21} fill={c[700]} />
+      <Ellipse cx={66} cy={96} rx={48} ry={15} fill={c[300]} />
+      <Ellipse cx={50.4} cy={93} rx={16.6} ry={5.4} fill={c[100]} />
+      <Path d="M138 116 L148 204 Q180 223.5 212 204 L222 116 Z" fill={c[900]} />
+      <Path d="M146 188 Q180 207.5 214 188 L213 198 Q180 217.5 147 198 Z" fill={c[700]} />
+      <Rect x={150} y={124} width={8} height={34} rx={3} fill={c[300]} />
+      <Rect x={176} y={124} width={8} height={34} rx={3} fill={c[300]} />
+      <Rect x={202} y={124} width={8} height={34} rx={3} fill={c[300]} />
+      <Ellipse cx={180} cy={116} rx={46} ry={18} fill={c[700]} />
+      <Ellipse cx={180} cy={114} rx={38} ry={12} fill={c[300]} />
+      <Ellipse cx={167.4} cy={111} rx={13.4} ry={4.5} fill={c[100]} />
+      <Path d="M106 70 L114 82 M128 60 L128 78 M150 70 L142 82" fill="none" stroke={c[900]} strokeWidth={5} strokeLinecap="round" />
+    </G>
+  );
+}
+
 const ILLUSTRATIONS = {
   boombox: Boombox,
   ipod: Ipod,
   smartphone: Smartphone,
   earbuds: Earbuds,
   bass: BassGuitar,
+  piano: Piano,
   drumMachine: DrumMachine,
   microphone: Microphone,
   synth: Synth,
   sampler: Sampler,
+  bongos: Bongos,
 };
 
 /** Vrai si un dessin existe pour ce nom (voir stage.illustration). */

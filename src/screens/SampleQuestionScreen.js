@@ -411,7 +411,6 @@ export function SampleQuestionScreen({
         right={
           <>
             <QuestionPrompt
-              question={question}
               stageTheme={stageTheme}
               timeLimit={timeLimit}
               countdown={countdown}

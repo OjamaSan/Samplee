@@ -7,10 +7,15 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button } from '../../components/Button';
+import { CorrectionNav } from '../../components/CorrectionNav';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
+import { AlsoAccepted } from '../../components/AlsoAccepted';
 import { AnswerChecks, PointsBadge } from '../../components/PointsBadge';
-import { getRevealAt, RevealCountdown } from '../../components/RevealCountdown';
+import {
+  getRevealAt,
+  RevealCountdown,
+  useRevealSeconds,
+} from '../../components/RevealCountdown';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
 import { SampleTweaks } from '../../components/SampleTweaks';
 import { StreakFlame } from '../../components/StreakFlame';
@@ -111,6 +116,21 @@ export function OnlineCorrectionView({
       ? 'Listen again'
       : 'Reveal answer';
 
+  // Compte à rebours jusqu'à la réponse : sur "Next question" chez l'hôte,
+  // en texte chez les autres joueurs
+  const revealAt = getRevealAt(question, playback.duration);
+  const revealSeconds = useRevealSeconds({
+    startedAt: playback.startedAt,
+    revealAt,
+    revealed: isRevealed,
+  });
+
+  // "Show answer now" : l'hôte révèle la réponse et les points pour tout le
+  // monde. L'audio continue, l'hôte peut le couper ou passer à la suite.
+  const handleRevealNow = () => {
+    updateCorrection(code, { revealed: true }).catch(() => {});
+  };
+
   const [advancing, setAdvancing] = useState(false);
   const handleNext = async () => {
     setAdvancing(true);
@@ -183,53 +203,62 @@ export function OnlineCorrectionView({
     >
       <TwoColumns
         left={
-          <TrackHeader
-            title={title}
-            coverSource={coverSource}
-            color={stageTheme.primaryText}
-            label={`${questionNumber}/${questions.length} · ${
-              isRevealed ? 'Answer' : 'Original sample'
-            }`}
-            renderCoverOverlay={(size) => (
-              <SampleTweaks text={infoText} compact={size < 150} />
-            )}
-          >
-            {/* Compte à rebours jusqu'à la réponse (hauteur réservée) */}
-            <RevealCountdown
-              startedAt={playback.startedAt}
-              revealAt={getRevealAt(question, playback.duration)}
-              revealed={isRevealed}
+          <View>
+            <TrackHeader
+              title={title}
+              coverSource={coverSource}
               color={stageTheme.primaryText}
-            />
-            <SamplePlayButton
-              tone={tone}
-              label={playLabel}
-              isPlaying={playback.isPlaying}
-              progress={playback.progress}
-              onPlay={isHost ? handlePlay : undefined}
-              onStop={isHost ? correction.stop : undefined}
-            />
-          </TrackHeader>
+              label={`${questionNumber}/${questions.length} · ${
+                isRevealed ? 'Answer' : 'Original sample'
+              }`}
+              renderCoverOverlay={(size) => (
+                <SampleTweaks text={infoText} compact={size < 150} />
+              )}
+            >
+              <SamplePlayButton
+                tone={tone}
+                label={playLabel}
+                isPlaying={playback.isPlaying}
+                progress={playback.progress}
+                onPlay={isHost ? handlePlay : undefined}
+                onStop={isHost ? correction.stop : undefined}
+              />
+            </TrackHeader>
+            {isRevealed && (
+              <AlsoAccepted
+                answers={question.acceptedAnswers}
+                color={stageTheme.primaryText}
+              />
+            )}
+          </View>
         }
         right={
           <>
             {playersCard}
             <Spacer />
             {isHost ? (
-              <Button
-                variant="light"
+              <CorrectionNav
                 tone={tone}
-                size="lg"
-                title={isLast ? 'See scores' : 'Next question'}
-                onPress={handleNext}
-                disabled={advancing}
+                nextLabel={isLast ? 'See scores' : 'Next question'}
+                revealed={isRevealed}
+                revealSeconds={revealSeconds}
+                onNext={handleNext}
+                onRevealNow={handleRevealNow}
+                busy={advancing}
               />
+            ) : isRevealed ? (
+              <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
+                Waiting for the host…
+              </Text>
             ) : (
-              isRevealed && (
-                <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-                  Waiting for the host…
-                </Text>
-              )
+              <View style={styles.countdownRow}>
+                <RevealCountdown
+                  startedAt={playback.startedAt}
+                  revealAt={revealAt}
+                  revealed={isRevealed}
+                  color={stageTheme.primaryText}
+                />
+              </View>
             )}
           </>
         }
@@ -275,14 +304,14 @@ function useBroadcastCorrectionSteps({ code, room, question, status, isHost }) {
       changes.correctionInfo = info;
       sentRef.current.info = info;
     }
-    if (shouldReveal && !sentRef.current.revealed) {
+    if (shouldReveal && !sentRef.current.revealed && !room.revealed) {
       changes.revealed = true;
       sentRef.current.revealed = true;
     }
     if (Object.keys(changes).length) {
       updateCorrection(code, changes).catch(() => {});
     }
-  }, [isHost, status.currentTime, status.playing, status.didJustFinish, steps, code]);
+  }, [isHost, status.currentTime, status.playing, status.didJustFinish, steps, code, room.revealed]);
 }
 
 const styles = StyleSheet.create({
@@ -317,6 +346,9 @@ const styles = StyleSheet.create({
   separator: {
     height: 2,
     marginVertical: 8,
+  },
+  countdownRow: {
+    alignItems: 'center',
   },
   hintText: {
     ...theme.typography.bodyMd,

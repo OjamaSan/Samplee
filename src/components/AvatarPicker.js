@@ -20,7 +20,7 @@ export function AvatarPicker({
   // Avatars déjà choisis par d'autres joueurs : affichés en transparence
   // (toujours sélectionnables, c'est juste une indication).
   dimmedIds = [],
-  columns = 5,
+  columns = 6,
 }) {
   const cellWidth = `${100 / columns}%`;
   return (

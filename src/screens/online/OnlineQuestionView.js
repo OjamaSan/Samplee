@@ -442,7 +442,6 @@ export function OnlineQuestionView({
         right={
           <>
             <QuestionPrompt
-              question={question}
               stageTheme={stageTheme}
               timeLimit={timeLimit}
               countdown={countdown}
