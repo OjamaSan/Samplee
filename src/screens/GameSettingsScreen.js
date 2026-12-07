@@ -22,26 +22,17 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import {
   clampTimeLimit,
   normalizeSettings,
+  SHOW_STAGE_LENGTH_SETTING,
   STAGE_LENGTHS,
   TIME_LIMIT_DEFAULT,
   TIME_LIMIT_MAX,
   TIME_LIMIT_MIN,
 } from '../config/gameConfig';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
-const HOST_ROLE_OPTIONS = [
-  {
-    id: 'player',
-    title: 'Player',
-    description: 'You play the samples and answer like everyone else.',
-  },
-  {
-    id: 'gameMaster',
-    title: 'Game master',
-    description:
-      "You play the samples and run the game, but you don't answer. Great for a projected screen.",
-  },
-];
+// Titre et description de chaque rôle : settings.roles.<id> dans src/i18n
+const HOST_ROLE_OPTIONS = ['player', 'gameMaster'];
 
 /**
  * Props :
@@ -58,12 +49,13 @@ export function GameSettingsScreen({
   settings: initialSettings,
   showHostRole = false,
   showTimeLimit = true,
-  confirmLabel = 'Continue',
+  confirmLabel,
   onConfirm,
   onBack,
   busy = false,
   error = '',
 }) {
+  const t = useT();
   const initial = normalizeSettings(initialSettings);
   const [timeLimitOn, setTimeLimitOn] = useState(initial.timeLimit != null);
   const [secondsText, setSecondsText] = useState(
@@ -87,6 +79,8 @@ export function GameSettingsScreen({
   const handleConfirm = () => {
     onConfirm?.(
       normalizeSettings({
+        // Réglages non modifiables ici (ex. audio) : conservés tels quels
+        ...initial,
         timeLimit: showTimeLimit && timeLimitOn ? clampTimeLimit(secondsText) : null,
         stageLength,
         hostRole,
@@ -106,31 +100,33 @@ export function GameSettingsScreen({
           variant="light"
           tone="rouge"
           size="sm"
-          title="Back"
+          title={t('common.back')}
           onPress={onBack}
           disabled={busy}
         />
       </View>
 
       <Text style={[theme.typography.headingLg, styles.title]}>
-        Game settings
+        {t('settings.title')}
       </Text>
 
-      {/* Durée du stage */}
-      <View style={styles.card}>
-        <Text style={[theme.typography.headingSm, styles.cardTitle]}>
-          Stage length
-        </Text>
-        <Text style={styles.cardText}>
-          Questions per stage (fewer if the stage has fewer tracks).
-        </Text>
-        <SegmentedControl
-          options={STAGE_LENGTHS.map((n) => ({ id: n, title: String(n) }))}
-          value={stageLength}
-          onChange={setStageLength}
-          label="Stage length"
-        />
-      </View>
+      {/* Durée du stage (réglage masqué pour l'instant, voir gameConfig) */}
+      {SHOW_STAGE_LENGTH_SETTING && (
+        <View style={styles.card}>
+          <Text style={[theme.typography.headingSm, styles.cardTitle]}>
+            {t('settings.stageLength')}
+          </Text>
+          <Text style={styles.cardText}>
+            {t('settings.stageLengthHint')}
+          </Text>
+          <SegmentedControl
+            options={STAGE_LENGTHS.map((n) => ({ id: n, title: String(n) }))}
+            value={stageLength}
+            onChange={setStageLength}
+            label={t('settings.stageLength')}
+          />
+        </View>
+      )}
 
       {/* Limite de temps */}
       {showTimeLimit && (
@@ -138,10 +134,10 @@ export function GameSettingsScreen({
           <View style={styles.switchRow}>
             <View style={styles.switchTexts}>
               <Text style={[theme.typography.headingSm, styles.cardTitle]}>
-                Time limit
+                {t('settings.timeLimit')}
               </Text>
               <Text style={styles.cardText}>
-                Players must answer before the countdown ends.
+                {t('settings.timeLimitHint')}
               </Text>
             </View>
             <Switch
@@ -154,7 +150,7 @@ export function GameSettingsScreen({
               thumbColor={theme.colors.rouge[100]}
               // Web : couleur du rond quand l'interrupteur est activé
               activeThumbColor={theme.colors.rouge[100]}
-              accessibilityLabel="Time limit"
+              accessibilityLabel={t('settings.timeLimit')}
             />
           </View>
 
@@ -169,16 +165,15 @@ export function GameSettingsScreen({
                   inputMode="numeric"
                   maxLength={3}
                   style={[styles.secondsInput, !secondsValid && styles.inputInvalid]}
-                  accessibilityLabel="Time limit in seconds"
+                  accessibilityLabel={t('settings.timeLimitSeconds')}
                   selectTextOnFocus
                 />
                 <Text style={[theme.typography.bodyMd, styles.secondsUnit]}>
-                  seconds per question
+                  {t('settings.secondsPerQuestion')}
                 </Text>
               </View>
               <Text style={styles.hintText}>
-                Between {TIME_LIMIT_MIN} and {TIME_LIMIT_MAX} seconds. The countdown
-                starts once the sample has been played to the end.
+                {t('settings.timeLimitRange', { min: TIME_LIMIT_MIN, max: TIME_LIMIT_MAX })}
               </Text>
             </View>
           )}
@@ -189,15 +184,15 @@ export function GameSettingsScreen({
       {showHostRole && (
         <View style={styles.card}>
           <Text style={[theme.typography.headingSm, styles.cardTitle]}>
-            Your role
+            {t('settings.yourRole')}
           </Text>
           <View style={styles.roleOptions}>
-            {HOST_ROLE_OPTIONS.map((option) => {
-              const selected = option.id === hostRole;
+            {HOST_ROLE_OPTIONS.map((roleId) => {
+              const selected = roleId === hostRole;
               return (
                 <Pressable
-                  key={option.id}
-                  onPress={() => setHostRole(option.id)}
+                  key={roleId}
+                  onPress={() => setHostRole(roleId)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                   style={[styles.roleOption, selected && styles.roleOptionSelected]}
@@ -207,9 +202,11 @@ export function GameSettingsScreen({
                   </View>
                   <View style={styles.roleTexts}>
                     <Text style={[theme.typography.bodyMd, styles.roleTitle]}>
-                      {option.title}
+                      {t(`settings.roles.${roleId}.title`)}
                     </Text>
-                    <Text style={styles.cardText}>{option.description}</Text>
+                    <Text style={styles.cardText}>
+                      {t(`settings.roles.${roleId}.description`)}
+                    </Text>
                   </View>
                 </Pressable>
               );
@@ -220,7 +217,7 @@ export function GameSettingsScreen({
 
       <View style={styles.footer}>
         <Button
-          title={confirmLabel}
+          title={confirmLabel ?? t('common.continue')}
           variant="solid"
           tone="green"
           size="lg"

@@ -10,6 +10,7 @@ import React, {
 } from 'react';
 import { DEFAULT_SETTINGS } from '../config/gameConfig';
 import { AVATARS } from '../data/avatars';
+import { t } from '../i18n';
 import { loadProfile } from '../online/localProfile';
 
 const PlayersContext = createContext(null);
@@ -34,12 +35,12 @@ function createInitialPlayers() {
   return [
     {
       id: '1',
-      name: 'Player 1',
+      name: t('players.defaultName', { number: 1 }),
       avatarId: avatar1,
     },
     {
       id: '2',
-      name: 'Player 2',
+      name: t('players.defaultName', { number: 2 }),
       avatarId: avatar2,
     },
   ];
@@ -51,7 +52,7 @@ function createSoloPlayer() {
   const profile = loadProfile();
   return {
     id: 'solo',
-    name: profile.name.trim() || 'Player',
+    name: profile.name.trim() || t('players.soloName'),
     avatarId: profile.avatarId,
   };
 }

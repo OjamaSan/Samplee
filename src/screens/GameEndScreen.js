@@ -14,6 +14,7 @@ import { ScoreGauges } from '../components/ScoreGauges';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { MAX_POINTS_PER_QUESTION } from '../config/gameConfig';
 import { usePlayers } from '../context/PlayersContext';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { Podium } from '../components/Podium';
 import {
@@ -46,6 +47,7 @@ export function GameEndScreen({
   scores: scoresProp,
   maxScore: maxScoreProp,
 }) {
+  const t = useT();
   const { players: localPlayers } = usePlayers();
   const players = playersProp ?? localPlayers;
   const scores = scoresProp ?? computeLocalGameScores(players);
@@ -59,8 +61,8 @@ export function GameEndScreen({
   const titleLabel =
     players.length === 1
       ? formatSoloScore(orderedPlayersWithRank[0]?.total ?? 0)
-      : getWinnersTitle(getWinners(orderedPlayersWithRank), 'the game') ??
-        'Game results';
+      : getWinnersTitle(getWinners(orderedPlayersWithRank), t('ranking.theGame')) ??
+        t('gameEnd.results');
 
   // Le podium sort du sol une fois les jauges remplies
   const podiumReveal = useRef(new Animated.Value(0)).current;
@@ -105,7 +107,7 @@ export function GameEndScreen({
           </FadeInText>
         ) : (
           <Text style={[theme.typography.headingSm, styles.title]}>
-            Final scores
+            {t('gameEnd.finalScores')}
           </Text>
         )}
 
@@ -134,7 +136,7 @@ export function GameEndScreen({
               variant="solid"
               tone="green"
               size="lg"
-              title="Play again"
+              title={t('gameEnd.playAgain')}
               onPress={onPlayAgain}
               style={styles.playAgainButton}
             />
@@ -143,7 +145,7 @@ export function GameEndScreen({
             variant="light"
             tone="rouge"
             size="lg"
-            title="Back to menu"
+            title={t('common.backToMenu')}
             onPress={onBackToMenu}
           />
         </View>

@@ -1,12 +1,15 @@
 // src/components/QuestionPrompt.js
 //
 // Intitulé de la question et, si la partie a une limite de temps, le
-// compte à rebours à sa droite. Pas d'année dans l'intitulé : un sample
-// peut avoir été repris par plusieurs morceaux de différentes années, tous
-// acceptés (voir acceptedAnswers).
+// compte à rebours à sa droite. « Borrowed » couvre samples,
+// interpolations, et plus tard covers, remixes… (voir borrowType.js).
+// Pas d'année dans l'intitulé : un titre peut avoir été repris par
+// plusieurs morceaux de différentes années, tous acceptés (voir
+// acceptedAnswers).
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { CountdownTimer } from './CountdownTimer';
 
@@ -17,6 +20,7 @@ import { CountdownTimer } from './CountdownTimer';
  *  - countdown : retour de useCountdown
  */
 export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
+  const t = useT();
   return (
     <View style={styles.wrapper}>
       <View style={styles.row}>
@@ -27,7 +31,7 @@ export function QuestionPrompt({ stageTheme, timeLimit, countdown }) {
             { color: stageTheme.primaryText },
           ]}
         >
-          What song uses this sample ?
+          {t('question.prompt')}
         </Text>
         {timeLimit != null && (
           <CountdownTimer

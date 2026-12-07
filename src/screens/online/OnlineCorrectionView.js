@@ -1,14 +1,17 @@
 // src/screens/online/OnlineCorrectionView.js
 //
-// Correction d'une question en mode en ligne. L'hôte joue l'audio de
-// correction ; à mesure qu'il avance, il diffuse le texte (bpm / pitch…)
-// et le moment de la révélation : tous les écrans se mettent à jour
-// en même temps. Les points ne s'affichent qu'après la révélation.
+// Correction d'une question en mode en ligne. L'audio de correction sort
+// chez l'hôte (Same room) ou sur chaque appareil en même temps (Remote,
+// voir useOnlinePlayback). L'hôte, à mesure que son audio avance, diffuse
+// le texte (bpm / pitch…) et le moment de la révélation : tous les écrans
+// se mettent à jour en même temps. Les points ne s'affichent qu'après la
+// révélation.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CorrectionNav } from '../../components/CorrectionNav';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
+import { PlaybackIndicator } from '../../components/PlaybackIndicator';
 import { AlsoAccepted } from '../../components/AlsoAccepted';
 import { AnswerChecks, PointsBadge } from '../../components/PointsBadge';
 import {
@@ -25,15 +28,17 @@ import { TrackHeader } from '../../components/TrackHeader';
 import { Spacer, TwoColumns } from '../../components/TwoColumns';
 import { useLayout } from '../../lib/useLayout';
 import { getAnswerResult } from '../../lib/checkAnswer';
-import { useAutoPlayOnce, useSamplePlayer } from '../../lib/samplePlayback';
+import { getCorrectionLabel } from '../../lib/borrowType';
 import {
   getAnswersFor,
   getRoomRoundQuestions,
   goToNextCorrection,
+  isAudioOnAllDevices,
   updateCorrection,
 } from '../../online/roomApi';
 import { useOnlinePlayback } from '../../online/useOnlinePlayback';
 import { getStageTheme } from '../../theme/stageTheme';
+import { useT } from '../../i18n';
 import { theme } from '../../theme/theme';
 
 /**
@@ -48,6 +53,7 @@ export function OnlineCorrectionView({
   question,
   streaksBefore = {},
 }) {
+  const t = useT();
   const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
   const { isWide } = useLayout();
@@ -71,23 +77,23 @@ export function OnlineCorrectionView({
   const title = isRevealed ? question.answerTitle : question.title;
   const coverSource = isRevealed ? question.answerCoverSource : question.coverSource;
 
-  // ------- Audio de correction : joué chez l'hôte -------
-  const correction = useSamplePlayer(isHost ? question.correctionAudioSource : null);
+  // ------- Audio de correction : chez l'hôte ou sur chaque appareil -------
+  // Chez l'hôte, la correction démarre toute seule en arrivant sur l'écran
+  // (une seule action pour passer de la question à la correction).
+  // Pas si elle est déjà révélée (ex. l'hôte recharge la page).
+  const autoStart = isHost && !isRevealed;
+  const audioOnAll = isAudioOnAllDevices(room);
   const playback = useOnlinePlayback({
     code,
     room,
     isHost,
     kind: 'correction',
     questionId: question.id,
-    player: correction,
+    source: question.correctionAudioSource,
+    audioOnAll,
+    autoStart,
   });
-  useBroadcastCorrectionSteps({ code, room, question, status: correction.status, isHost });
-
-  // "Listen again" dès que l'audio a vraiment joué
-  const [hasPlayedOnce, setHasPlayedOnce] = useState(false);
-  useEffect(() => {
-    if (correction.isPlaying) setHasPlayedOnce(true);
-  }, [correction.isPlaying]);
+  useBroadcastCorrectionSteps({ code, room, question, status: playback.status, isHost });
 
   const handlePlay = () => {
     // Pas d'audio de correction : on révèle directement
@@ -95,14 +101,9 @@ export function OnlineCorrectionView({
       updateCorrection(code, { revealed: true }).catch(() => {});
       return;
     }
-    correction.play();
+    playback.play?.();
   };
 
-  // Chez l'hôte, la correction démarre toute seule en arrivant sur l'écran
-  // (une seule action pour passer de la question à la correction).
-  // Pas si elle est déjà révélée (ex. l'hôte recharge la page).
-  const autoStart = isHost && !isRevealed;
-  useAutoPlayOnce(correction, autoStart);
   const noAudioRevealedRef = useRef(false);
   useEffect(() => {
     if (!autoStart || question.correctionAudioSource || noAudioRevealedRef.current) return;
@@ -110,11 +111,15 @@ export function OnlineCorrectionView({
     updateCorrection(code, { revealed: true }).catch(() => {});
   }, [autoStart, question.correctionAudioSource, code]);
 
-  const playLabel = !isHost
-    ? 'Waiting host'
-    : hasPlayedOnce
-      ? 'Listen again'
-      : 'Reveal answer';
+  const playLabel = t(
+    !isHost
+      ? 'common.waitingHost'
+      : playback.hasPlayed
+        ? audioOnAll
+          ? 'playback.replayForAll'
+          : 'correction.listenAgain'
+        : 'correction.revealAnswer'
+  );
 
   // Compte à rebours jusqu'à la réponse : sur "Next question" chez l'hôte,
   // en texte chez les autres joueurs
@@ -134,7 +139,7 @@ export function OnlineCorrectionView({
   const [advancing, setAdvancing] = useState(false);
   const handleNext = async () => {
     setAdvancing(true);
-    correction.stop();
+    playback.stopLocal();
     try {
       await goToNextCorrection(code, room);
     } finally {
@@ -169,7 +174,7 @@ export function OnlineCorrectionView({
                       style={[styles.answerText, { color: stageTheme.cardText }]}
                       numberOfLines={2}
                     >
-                      {formatAnswer(answers[player.id])}
+                      {formatAnswer(answers[player.id], t)}
                     </Text>
                   )}
                   <PointsBadge
@@ -208,9 +213,11 @@ export function OnlineCorrectionView({
               title={title}
               coverSource={coverSource}
               color={stageTheme.primaryText}
-              label={`${questionNumber}/${questions.length} · ${
-                isRevealed ? 'Answer' : 'Original sample'
-              }`}
+              label={t('question.position', {
+                number: questionNumber,
+                count: questions.length,
+                label: getCorrectionLabel(question, isRevealed),
+              })}
               renderCoverOverlay={(size) => (
                 <SampleTweaks text={infoText} compact={size < 150} />
               )}
@@ -221,8 +228,17 @@ export function OnlineCorrectionView({
                 isPlaying={playback.isPlaying}
                 progress={playback.progress}
                 onPlay={isHost ? handlePlay : undefined}
-                onStop={isHost ? correction.stop : undefined}
+                onStop={playback.stop}
               />
+              {audioOnAll && (
+                <PlaybackIndicator
+                  playback={playback}
+                  kind="correction"
+                  color={stageTheme.primaryText}
+                  tone={tone}
+                  showWaiting={!isRevealed && !!question.correctionAudioSource}
+                />
+              )}
             </TrackHeader>
             {isRevealed && (
               <AlsoAccepted
@@ -239,7 +255,7 @@ export function OnlineCorrectionView({
             {isHost ? (
               <CorrectionNav
                 tone={tone}
-                nextLabel={isLast ? 'See scores' : 'Next question'}
+                nextLabel={t(isLast ? 'common.seeScores' : 'common.nextQuestion')}
                 revealed={isRevealed}
                 revealSeconds={revealSeconds}
                 onNext={handleNext}
@@ -248,7 +264,7 @@ export function OnlineCorrectionView({
               />
             ) : isRevealed ? (
               <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-                Waiting for the host…
+                {t('common.waitingForHost')}
               </Text>
             ) : (
               <View style={styles.countdownRow}>
@@ -269,9 +285,9 @@ export function OnlineCorrectionView({
 
 export default OnlineCorrectionView;
 
-function formatAnswer(answer) {
-  if (!answer) return 'No answer';
-  if (!answer.artist && !answer.song) return "I don't know";
+function formatAnswer(answer, t) {
+  if (!answer) return t('common.noAnswer');
+  if (!answer.artist && !answer.song) return t('common.iDontKnow');
   return `${answer.artist || '—'}\n${answer.song || '—'}`;
 }
 

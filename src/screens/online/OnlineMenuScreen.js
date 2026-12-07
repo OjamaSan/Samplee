@@ -1,8 +1,10 @@
 // src/screens/online/OnlineMenuScreen.js
 //
-// Point d'entrée du mode en ligne : on choisit son pseudo / avatar,
-// puis on crée une partie (après en avoir choisi les réglages)
-// ou on en rejoint une avec un code.
+// Point d'entrée du mode en ligne (Same room et Remote) : on choisit son
+// pseudo / avatar, puis on crée une partie (après en avoir choisi les
+// réglages) ou on en rejoint une avec un code. Le type de partie ne change
+// que les réglages de départ (voir getDefaultSettingsFor) : celui qui
+// rejoint suit les réglages de la partie, quel que soit le menu utilisé.
 
 import React, { useRef, useState } from 'react';
 import {
@@ -18,7 +20,7 @@ import {
   ScreenContainer,
   useScrollToEndWhen,
 } from '../../components/ScreenContainer';
-import { DEFAULT_SETTINGS } from '../../config/gameConfig';
+import { getDefaultSettingsFor } from '../../config/gameConfig';
 import { useLayout } from '../../lib/useLayout';
 import { loadProfile, saveProfile } from '../../online/localProfile';
 import { GameSettingsScreen } from '../GameSettingsScreen';
@@ -29,16 +31,21 @@ import {
   normalizeCode,
   sanitizeName,
 } from '../../online/roomApi';
+import { useT } from '../../i18n';
 import { theme } from '../../theme/theme';
 
-export function OnlineMenuScreen({ onBack, onEnterRoom }) {
+/**
+ * - gameType : 'sameRoom' | 'remote' (voir GAME_TYPES)
+ */
+export function OnlineMenuScreen({ gameType = 'sameRoom', onBack, onEnterRoom }) {
+  const t = useT();
   const [profile, setProfile] = useState(() => loadProfile());
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(null); // 'create' | 'join' | null
   const [error, setError] = useState('');
   // Création d'une partie : on passe d'abord par l'écran des réglages
   const [showSettings, setShowSettings] = useState(false);
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState(() => getDefaultSettingsFor(gameType));
   const scrollRef = useRef(null);
   useScrollToEndWhen(scrollRef, error);
   const { isWide } = useLayout();
@@ -54,7 +61,7 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
       const roomCode = await action();
       onEnterRoom?.(roomCode);
     } catch (err) {
-      setError(err?.message || 'Something went wrong, please try again.');
+      setError(err?.message || t('online.genericError'));
     } finally {
       setBusy(null);
     }
@@ -82,8 +89,9 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
     return (
       <GameSettingsScreen
         settings={settings}
-        showHostRole
-        confirmLabel="Create game"
+        // Remote : pas de maître du jeu
+        showHostRole={settings.audio !== 'everyone'}
+        confirmLabel={t('online.createGame')}
         onConfirm={handleConfirmSettings}
         onBack={() => {
           setError('');
@@ -100,11 +108,11 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
     <>
       {isWide && (
         <Text style={[theme.typography.headingMd, styles.sectionTitle]}>
-          Host a game
+          {t('online.hostGame')}
         </Text>
       )}
       <Button
-        title="Create a game"
+        title={t('online.createAGame')}
         variant="solid"
         tone="green"
         size="lg"
@@ -119,25 +127,25 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
           isWide && styles.sectionTitleSpaced,
         ]}
       >
-        {isWide ? 'Join a game' : "or join a friend's game"}
+        {t(isWide ? 'online.joinGame' : 'online.orJoin')}
       </Text>
 
       <View style={styles.joinRow}>
         <TextInput
           value={code}
           onChangeText={(text) => setCode(normalizeCode(text))}
-          placeholder="CODE"
+          placeholder={t('online.codePlaceholder')}
           placeholderTextColor={theme.colors.rouge[300]}
           style={styles.codeInput}
           autoCapitalize="characters"
           autoCorrect={false}
           maxLength={4}
           onSubmitEditing={() => canJoin && handleJoin()}
-          accessibilityLabel="Game code"
+          accessibilityLabel={t('online.codeA11y')}
         />
         <View style={styles.joinButtonWrapper}>
           <Button
-            title="Join"
+            title={t('common.join')}
             variant="solid"
             tone="blue"
             size="lg"
@@ -149,7 +157,7 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
 
       {!hasName && (
         <Text style={styles.hintText}>
-          Enter a nickname to create or join a game.
+          {t('online.nicknameHint')}
         </Text>
       )}
 
@@ -179,7 +187,7 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
             variant="light"
             tone="rouge"
             size="sm"
-            title="Back"
+            title={t('common.back')}
             onPress={onBack}
           />
         </View>
@@ -190,7 +198,7 @@ export function OnlineMenuScreen({ onBack, onEnterRoom }) {
             isWide && styles.titleWide,
           ]}
         >
-          Play online
+          {t(gameType === 'remote' ? 'online.titleRemote' : 'online.title')}
         </Text>
       </View>
 

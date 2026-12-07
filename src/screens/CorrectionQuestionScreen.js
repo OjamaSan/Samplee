@@ -26,6 +26,8 @@ import { Spacer, TwoColumns } from '../components/TwoColumns';
 import { useLayout } from '../lib/useLayout';
 import { usePlayers } from '../context/PlayersContext';
 import { AVATARS } from '../data/avatars';
+import { getCorrectionLabel } from '../lib/borrowType';
+import { useT } from '../i18n';
 import { getStageTheme } from '../theme/stageTheme';
 import { theme } from '../theme/theme';
 
@@ -55,8 +57,9 @@ export function CorrectionQuestionScreen({
   answersByPlayer,
   streaksBefore = {},
   onNext,
-  nextLabel = 'Next question',
+  nextLabel,
 }) {
+  const t = useT();
   const { players } = usePlayers();
   const { isWide } = useLayout();
 
@@ -82,7 +85,10 @@ export function CorrectionQuestionScreen({
   useEffect(() => {
     if (correction.isPlaying) setHasPlayedOnce(true);
   }, [correction.isPlaying]);
-  const [hasRevealed, setHasRevealed] = useState(false);
+  // Pas encore d'audio de correction : la réponse est révélée d'emblée
+  // (comme en ligne), sans bouton de lecture
+  const hasCorrectionAudio = !!question.correctionAudioSource;
+  const [hasRevealed, setHasRevealed] = useState(!hasCorrectionAudio);
   const [infoText, setInfoText] = useState('');
 
   // Les étapes (bpm / pitch / reveal) suivent la position réelle de l'audio :
@@ -125,7 +131,7 @@ export function CorrectionQuestionScreen({
     correction.play();
   };
 
-  const buttonLabel = hasPlayedOnce ? 'Listen again' : 'Reveal answer';
+  const buttonLabel = t(hasPlayedOnce ? 'correction.listenAgain' : 'correction.revealAnswer');
 
   // Compte à rebours affiché sur "Next question" tant qu'il est désactivé
   const revealSeconds = useRevealSeconds({
@@ -198,7 +204,7 @@ export function CorrectionQuestionScreen({
                       style={[styles.answerText, { color: stageTheme.cardText }]}
                       numberOfLines={2}
                     >
-                      {formatAnswer(answer)}
+                      {formatAnswer(answer, t)}
                     </Text>
                   )}
                   <PointsBadge
@@ -239,19 +245,21 @@ export function CorrectionQuestionScreen({
               title={topTitle}
               coverSource={topCoverSource}
               color={stageTheme.primaryText}
-              label={isRevealed ? 'Answer' : 'Original sample'}
+              label={getCorrectionLabel(question, isRevealed)}
               renderCoverOverlay={(size) => (
                 <SampleTweaks text={infoText} compact={size < 150} />
               )}
             >
-              <SamplePlayButton
-                tone={tone}
-                label={buttonLabel}
-                isPlaying={correction.isPlaying}
-                progress={correctionProgress}
-                onPlay={handleRevealOrListen}
-                onStop={correction.stop}
-              />
+              {hasCorrectionAudio && (
+                <SamplePlayButton
+                  tone={tone}
+                  label={buttonLabel}
+                  isPlaying={correction.isPlaying}
+                  progress={correctionProgress}
+                  onPlay={handleRevealOrListen}
+                  onStop={correction.stop}
+                />
+              )}
             </TrackHeader>
             {isRevealed && (
               <AlsoAccepted
@@ -269,7 +277,7 @@ export function CorrectionQuestionScreen({
 
             <CorrectionNav
               tone={tone}
-              nextLabel={nextLabel}
+              nextLabel={nextLabel ?? t('common.nextQuestion')}
               revealed={isRevealed}
               revealSeconds={revealSeconds}
               onNext={handleNext}
@@ -283,8 +291,8 @@ export function CorrectionQuestionScreen({
 }
 
 // Réponse affichée à côté du nom : artiste puis titre, sur deux lignes
-function formatAnswer(answer) {
-  if (!answer || (!answer.artist && !answer.song)) return "I don't know";
+function formatAnswer(answer, t) {
+  if (!answer || (!answer.artist && !answer.song)) return t('common.iDontKnow');
   return `${answer.artist || '—'}\n${answer.song || '—'}`;
 }
 

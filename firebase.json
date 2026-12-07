@@ -8,10 +8,10 @@
     "trailingSlash": false,
     "rewrites": [
       { "source": "/room/*", "destination": "/room/[code].html" },
-      { "source": "/round/*/*", "destination": "/round/[stageId]/[questionIndex].html" },
-      { "source": "/correction/*/*", "destination": "/correction/[stageId]/[questionIndex].html" },
-      { "source": "/stage-end/*", "destination": "/stage-end/[stageId].html" },
-      { "source": "/stage-score/*", "destination": "/stage-score/[stageId].html" }
+      { "source": "/round/*/*", "destination": "/round/[roundId]/[questionIndex].html" },
+      { "source": "/correction/*/*", "destination": "/correction/[roundId]/[questionIndex].html" },
+      { "source": "/stage-end/*", "destination": "/stage-end/[roundId].html" },
+      { "source": "/stage-score/*", "destination": "/stage-score/[roundId].html" }
     ],
     "headers": [
       {

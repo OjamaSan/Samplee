@@ -8,6 +8,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text } from 'react-native';
 import { STREAK_MIN } from '../lib/streaks';
 import { USE_NATIVE_DRIVER } from '../lib/motion';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 const FLAME_BG = '#FF8A1F';
@@ -18,6 +19,7 @@ const FLAME_SHADE = '#C85A00';
  *  - streak : nombre de bonnes réponses d'affilée (rien sous STREAK_MIN)
  */
 export function StreakFlame({ streak, style }) {
+  const t = useT();
   const visible = streak >= STREAK_MIN;
   const pop = useRef(new Animated.Value(0)).current;
   const flicker = useRef(new Animated.Value(0)).current;
@@ -70,7 +72,7 @@ export function StreakFlame({ streak, style }) {
   return (
     <Animated.View
       style={[styles.pill, { transform: [{ scale }, { rotate }] }, style]}
-      accessibilityLabel={`${streak} correct answers in a row`}
+      accessibilityLabel={t('streak.a11y', { count: streak })}
     >
       <Text style={styles.emoji}>🔥</Text>
       <Text style={styles.count}>{streak}</Text>

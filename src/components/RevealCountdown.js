@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useCountdown } from '../lib/useCountdown';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 /** Moment (secondes dans l'audio de correction) où la réponse est révélée. */
@@ -55,6 +56,7 @@ export function useRevealSeconds({ startedAt, revealAt, revealed }) {
  *  - color
  */
 export function RevealCountdown({ startedAt, revealAt, revealed, color }) {
+  const t = useT();
   const seconds = useRevealSeconds({ startedAt, revealAt, revealed });
   const visible = seconds != null;
 
@@ -64,7 +66,8 @@ export function RevealCountdown({ startedAt, revealAt, revealed, color }) {
         <>
           <Ionicons name="eye" size={18} color={color} />
           <Text style={[styles.text, { color }]}>
-            Answer in <Text style={styles.seconds}>{seconds}s</Text>
+            {t('correction.answerInPrefix')}{' '}
+            <Text style={styles.seconds}>{t('correction.secondsShort', { seconds })}</Text>
           </Text>
         </>
       )}

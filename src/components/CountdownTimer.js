@@ -10,6 +10,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text } from 'react-native';
 import { USE_NATIVE_DRIVER } from '../lib/motion';
 import { getUrgentSecond } from '../lib/useUrgentShake';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 function formatSeconds(totalSeconds) {
@@ -25,6 +26,7 @@ function formatSeconds(totalSeconds) {
  *  - palette : palette du stage
  */
 export function CountdownTimer({ timeLimit, countdown, palette, style }) {
+  const t = useT();
   const { started, remainingMs, isOver } = countdown;
   const urgentSecond = getUrgentSecond(countdown);
   const urgent = urgentSecond != null;
@@ -45,7 +47,7 @@ export function CountdownTimer({ timeLimit, countdown, palette, style }) {
   }, [urgentSecond, beat]);
 
   const label = isOver
-    ? "Time's up!"
+    ? t('countdown.timeUp')
     : formatSeconds(started ? Math.ceil(remainingMs / 1000) : timeLimit);
 
   const backgroundColor = isOver || urgent ? theme.colors.rouge[500] : palette[100];
@@ -62,10 +64,10 @@ export function CountdownTimer({ timeLimit, countdown, palette, style }) {
       accessibilityRole="timer"
       accessibilityLabel={
         isOver
-          ? "Time's up"
-          : `${started ? Math.ceil(remainingMs / 1000) : timeLimit} seconds ${
-              started ? 'left' : 'to answer'
-            }`
+          ? t('countdown.timeUpA11y')
+          : started
+            ? t('countdown.secondsLeft', { count: Math.ceil(remainingMs / 1000) })
+            : t('countdown.secondsToAnswer', { count: timeLimit })
       }
     >
       <Ionicons name={isOver ? 'alarm' : 'timer-outline'} size={20} color={color} />

@@ -10,6 +10,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { theme } from '../theme/theme';
+import { useT } from '../i18n';
 import { Button } from './Button';
 
 /**
@@ -24,7 +25,7 @@ import { Button } from './Button';
  */
 export function SamplePlayButton({
   label,
-  playingLabel = 'Now playing',
+  playingLabel,
   isPlaying,
   progress,
   onPlay,
@@ -32,6 +33,7 @@ export function SamplePlayButton({
   tone,
   style,
 }) {
+  const t = useT();
   const onRedBackground = tone === 'rouge';
   return (
     <View style={[styles.row, style]}>
@@ -39,7 +41,7 @@ export function SamplePlayButton({
         variant="light"
         tone={tone}
         size="sm"
-        title={isPlaying ? playingLabel : label}
+        title={isPlaying ? playingLabel ?? t('question.nowPlaying') : label}
         active={isPlaying}
         progress={progress}
         disabled={!onPlay}

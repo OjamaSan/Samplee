@@ -8,6 +8,7 @@ import {
   TextInput,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { Button } from '../components/Button';
@@ -16,6 +17,7 @@ import { AVATARS } from '../data/avatars';
 import { usePlayers } from '../context/PlayersContext';
 
 export function PlayerEditScreen() {
+  const t = useT();
   const { playerId } = useLocalSearchParams();
   const { players, setPlayers } = usePlayers();
 
@@ -67,11 +69,11 @@ export function PlayerEditScreen() {
       <ScreenContainer style={styles.container}>
         <View style={styles.centerContent}>
           <Text style={styles.errorText}>
-            Player not found.
+            {t('players.notFound')}
           </Text>
           <View style={styles.errorButtonWrapper}>
             <Button
-              title="Back"
+              title={t('common.back')}
               variant="light"
               tone="rouge"
               size="sm"
@@ -92,7 +94,7 @@ export function PlayerEditScreen() {
             variant="light"
             tone="rouge"
             size="sm"
-            title="Back"
+            title={t('common.back')}
             onPress={handleBack}
           />
         </View>
@@ -100,20 +102,20 @@ export function PlayerEditScreen() {
 
       {/* Titre */}
       <Text style={[theme.typography.headingLg, styles.title]}>
-        Edit player
+        {t('players.editTitle')}
       </Text>
 
       {/* Bloc pseudo + avatar */}
       <View style={styles.card}>
         {/* Nickname FIRST */}
         <Text style={[theme.typography.bodyMd, styles.sectionLabel]}>
-          Nickname
+          {t('common.nickname')}
         </Text>
 
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="Enter a name"
+          placeholder={t('common.enterName')}
           placeholderTextColor={theme.colors.gray[500]}
           style={styles.input}
           maxLength={16}
@@ -122,7 +124,7 @@ export function PlayerEditScreen() {
 
         {/* Avatar SECOND */}
         <Text style={[theme.typography.bodyMd, styles.sectionLabel]}>
-          Choose an avatar
+          {t('common.chooseAvatar')}
         </Text>
 
         <AvatarPicker
@@ -134,7 +136,7 @@ export function PlayerEditScreen() {
       {/* Bouton Save */}
       <View style={styles.footer}>
         <Button
-          title="Save changes"
+          title={t('players.saveChanges')}
           variant="solid"
           tone="green"
           size="lg"

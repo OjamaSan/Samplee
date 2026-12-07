@@ -2,6 +2,7 @@
 
 import { getQuestionResults, getRound } from '@/src/data/roundResultsStore';
 import { getRoundQuestions } from '@/src/lib/rounds';
+import { getReplayPreview, usePlayHistory } from '@/src/lib/playHistory';
 import {
   computeScoreForPlayer
 } from '@/src/lib/checkAnswer';
@@ -15,7 +16,8 @@ import { ScoreGauges } from '../components/ScoreGauges';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { MAX_POINTS_PER_QUESTION } from '../config/gameConfig';
 import { usePlayers } from '../context/PlayersContext';
-import { STAGES } from '../data/stages';
+import { getStageTitle, STAGES } from '../data/stages';
+import { useT } from '../i18n';
 import { getStageTheme } from '../theme/stageTheme';
 import { theme } from '../theme/theme';
 import {
@@ -31,6 +33,9 @@ import { useLayout } from '../lib/useLayout';
  *  - stageId : stage joué (titre, couleurs)
  *  - roundId : manche locale dont on affiche les scores (absent en ligne)
  *  - onNextStage()
+ *  - onReplay()? : relance le même stage ; le bouton annonce combien de
+ *    morceaux inédits la nouvelle manche tirera (stageLength requis)
+ *  - stageLength? : nombre de questions d'une manche
  *  - onEndGame() : termine la partie et affiche les résultats finaux
  *  - players?, scores? : fournis par le mode en ligne ({ [playerId]: points }).
  *    Absents → joueurs et réponses de la partie locale.
@@ -47,19 +52,23 @@ export function StageScoreScreen({
   stageId,
   roundId,
   onNextStage,
+  onReplay,
+  stageLength,
   onEndGame,
   players: playersProp,
   scores: scoresProp,
   maxScore: maxScoreProp,
-  waitingText = 'Waiting for the host…',
+  waitingText,
 }) {
+  const t = useT();
   const { players: localPlayers } = usePlayers();
   const { isWide } = useLayout();
   const players = playersProp ?? localPlayers;
   const [revealed, setRevealed] = useState(false);
+  const history = usePlayHistory();
 
   const stage = STAGES.find((s) => s.id === stageId);
-  const stageLabel = stage ? stage.title : stageId;
+  const stageLabel = stage ? getStageTitle(stage) : stageId;
 
   const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family;
@@ -74,7 +83,7 @@ export function StageScoreScreen({
   const winnersTitle =
     players.length === 1
       ? formatSoloScore(orderedPlayersWithTotal[0]?.total ?? 0)
-      : getWinnersTitle(getWinners(orderedPlayersWithTotal), 'this stage');
+      : getWinnersTitle(getWinners(orderedPlayersWithTotal), t('ranking.thisStage'));
 
   if (!stage) {
     return (
@@ -83,7 +92,7 @@ export function StageScoreScreen({
         contentStyle={styles.content}
       >
         <Text style={[theme.typography.headingSm, styles.title, { color: stageTheme.primaryText }]}>
-          Unknown stage: {stageId}
+          {t('stageScore.unknownStage', { stage: stageId })}
         </Text>
       </ScreenContainer>
     );
@@ -106,7 +115,7 @@ export function StageScoreScreen({
         {revealed ? (
           <FadeInText style={titleStyle}>{winnersTitle ?? stageLabel}</FadeInText>
         ) : (
-          <Text style={titleStyle}>{stageLabel} · Scores</Text>
+          <Text style={titleStyle}>{t('stageScore.title', { stage: stageLabel })}</Text>
         )}
 
         <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
@@ -136,15 +145,31 @@ export function StageScoreScreen({
               { color: stageTheme.primaryText },
             ]}
           >
-            {waitingText}
+            {waitingText ?? t('common.waitingForHost')}
           </Text>
         ) : (
+          <>
+          {onReplay && (
+            <View style={styles.replay}>
+              <Button
+                variant="light"
+                tone={tone}
+                size="lg"
+                title={t('stageScore.replay')}
+                icon={<Ionicons name="refresh" size={22} color={stageTheme.palette[700]} />}
+                onPress={onReplay}
+              />
+              <Text style={[theme.typography.bodySmCondensed, styles.replayHint, { color: stageTheme.primaryText }]}>
+                {getReplayHint(t, getReplayPreview(stageId, stageLength, history))}
+              </Text>
+            </View>
+          )}
           <View style={styles.footer}>
             <Button
               variant="light"
               tone={tone}
               size="sm"
-              title="Next stage"
+              title={t('stageScore.nextStage')}
               onPress={onNextStage}
               style={styles.footerButton}
             />
@@ -152,12 +177,13 @@ export function StageScoreScreen({
               variant="solid"
               tone="rouge"
               size="sm"
-              title="End game & see results"
+              title={t('stageScore.endGame')}
               icon={<Ionicons name="trophy" size={18} color={theme.colors.rouge[100]} />}
               onPress={onEndGame}
               style={[styles.footerButton, styles.footerButtonWide]}
             />
           </View>
+          </>
         )}
       </ScreenContainer>
 
@@ -167,6 +193,15 @@ export function StageScoreScreen({
 }
 
 export default StageScoreScreen;
+
+// Sous le bouton Rejouer : ce que tirera la manche (voir getReplayPreview)
+function getReplayHint(t, { fresh, replayed, leftAfter }) {
+  if (fresh === 0) return t('stageScore.allDiscovered');
+  const freshText = t('stageScore.freshTracks', { count: fresh });
+  if (replayed > 0) return t('stageScore.plusReplayed', { count: replayed, fresh: freshText });
+  const after = leftAfter > 0 ? t('stageScore.leftAfter', { count: leftAfter }) : t('stageScore.lastOnes');
+  return `${freshText} · ${after}`;
+}
 
 // Scores d'une manche à partir des réponses de la partie locale
 function computeLocalRoundScores(roundId, players) {
@@ -225,6 +260,13 @@ const styles = StyleSheet.create({
   },
   footerButtonWide: {
     flexBasis: 260,
+  },
+  replay: {
+    paddingTop: 16,
+    gap: 8,
+  },
+  replayHint: {
+    textAlign: 'center',
   },
   waitingText: {
     textAlign: 'center',

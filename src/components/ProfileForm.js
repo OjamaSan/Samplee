@@ -5,17 +5,19 @@
 
 import React from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { AvatarPicker } from './AvatarPicker';
 
 export function ProfileForm({ profile, onChange, takenAvatarIds = [] }) {
+  const t = useT();
   return (
     <View style={styles.card}>
-      <Text style={[theme.typography.bodyMd, styles.label]}>Nickname</Text>
+      <Text style={[theme.typography.bodyMd, styles.label]}>{t('common.nickname')}</Text>
       <TextInput
         value={profile.name}
         onChangeText={(name) => onChange({ ...profile, name })}
-        placeholder="Enter a name"
+        placeholder={t('common.enterName')}
         placeholderTextColor={theme.colors.gray[500]}
         style={styles.input}
         maxLength={16}
@@ -23,7 +25,7 @@ export function ProfileForm({ profile, onChange, takenAvatarIds = [] }) {
       />
 
       <Text style={[theme.typography.bodyMd, styles.label]}>
-        Choose an avatar
+        {t('common.chooseAvatar')}
       </Text>
       <AvatarPicker
         selectedId={profile.avatarId}

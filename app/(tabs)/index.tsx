@@ -14,7 +14,11 @@ export default function HomeRoute() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <HomeScreen onPlay={handlePlay} />
+      <HomeScreen
+        onPlay={handlePlay}
+        onHowToPlay={() => router.push('/how-to-play')}
+        onWhatIsSampling={() => router.push('/what-is-sampling')}
+      />
     </SafeAreaView>
   );
 }

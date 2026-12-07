@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { Button } from './Button';
 
@@ -22,19 +23,20 @@ export function ConfirmDialog({
   visible,
   title,
   message,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   busy = false,
   primary = 'confirm',
 }) {
+  const t = useT();
   const cancelButton = (
     <Button
       variant={primary === 'cancel' ? 'solid' : 'light'}
       tone="rouge"
       size="sm"
-      title={cancelLabel}
+      title={cancelLabel ?? t('common.cancel')}
       onPress={onCancel}
       disabled={busy}
       style={styles.button}
@@ -45,7 +47,7 @@ export function ConfirmDialog({
       variant={primary === 'confirm' ? 'solid' : 'light'}
       tone="rouge"
       size="sm"
-      title={confirmLabel}
+      title={confirmLabel ?? t('common.confirm')}
       onPress={onConfirm}
       disabled={busy}
       style={styles.button}

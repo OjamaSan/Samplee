@@ -6,9 +6,11 @@
 // ("Jay-Z", "Pat-Rich") ne sont pas concernés. Si le format n'est pas
 // reconnu, tout le titre est renvoyé comme nom du morceau.
 
+import { t } from '../i18n';
+
 /** "Avicii – Levels (2011)", ou "(unreleased)" pour un morceau jamais sorti. */
 export function formatAcceptedAnswer({ artist, song, year, unreleased } = {}) {
-  const when = unreleased ? 'unreleased' : year;
+  const when = unreleased ? t('correction.unreleased') : year;
   return `${artist} – ${song}${when ? ` (${when})` : ''}`;
 }
 

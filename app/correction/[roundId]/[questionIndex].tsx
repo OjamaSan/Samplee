@@ -9,10 +9,12 @@ import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 import { getRoundQuestions } from '@/src/lib/rounds';
 import { getLocalStreaks } from '@/src/lib/streaks';
 import { usePlayers } from '@/src/context/PlayersContext';
+import { useT } from '@/src/i18n';
 
 export default function CorrectionRoute() {
   const router = useRouter();
   const { players } = usePlayers() as any;
+  const t = useT();
   const params = useLocalSearchParams<{
     roundId?: string;
     questionIndex?: string;
@@ -23,19 +25,19 @@ export default function CorrectionRoute() {
   const questions = getRoundQuestions(round);
 
   if (!round || !questions.length) {
-    return <Text>This game is no longer available.</Text>;
+    return <Text>{t('common.gameUnavailable')}</Text>;
   }
 
   const index = Number(params.questionIndex ?? '0');
   if (Number.isNaN(index) || index < 0 || index >= questions.length) {
-    return <Text>Unknown correction: {params.questionIndex}</Text>;
+    return <Text>{t('common.unknownCorrection', { index: params.questionIndex })}</Text>;
   }
 
   const question = questions[index];
   const answersByPlayer = getQuestionResults(roundId, question.id);
 
   if (!answersByPlayer) {
-    return <Text>No answers found for this question.</Text>;
+    return <Text>{t('common.noAnswersFound')}</Text>;
   }
 
   const isLast = index + 1 >= questions.length;
@@ -70,7 +72,7 @@ export default function CorrectionRoute() {
       question={question}
       answersByPlayer={answersByPlayer}
       streaksBefore={streaksBefore}
-      nextLabel={isLast ? 'See scores' : 'Next question'}
+      nextLabel={t(isLast ? 'common.seeScores' : 'common.nextQuestion')}
       onNext={handleNext}
     />
   );

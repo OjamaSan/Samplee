@@ -9,10 +9,13 @@ import {
   Image,
 } from 'react-native';
 import { router } from 'expo-router';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { usePlayers } from '../context/PlayersContext';
+import { SHOW_STAGE_LENGTH_SETTING, normalizeSettings } from '../config/gameConfig';
+import { resetAllResults } from '../data/roundResultsStore';
 import { AVATARS } from '../data/avatars';
 import { useLayout } from '../lib/useLayout';
 
@@ -48,7 +51,8 @@ function pickAvatarForNewPlayer(existingPlayers) {
 }
 
 export function PlayerSetupScreen({ onBack, onConfirm }) {
-  const { players, setPlayers, nextPlayerIdRef } = usePlayers();
+  const t = useT();
+  const { players, setPlayers, nextPlayerIdRef, settings, setSettings } = usePlayers();
   const { isWide } = useLayout();
 
   const canAddPlayer = players.length < MAX_PLAYERS;
@@ -72,7 +76,7 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         ...prev,
         {
           id: newId,
-          name: `Player ${nextDisplayIndex}`,
+          name: t('players.defaultName', { number: nextDisplayIndex }),
           avatarId,
         },
       ];
@@ -93,6 +97,15 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
 
   const handleConfirm = () => {
     if (!isFormValid) return;
+    // One device : la longueur du stage était le seul réglage. Masquée,
+    // l'écran des réglages serait vide : on passe directement aux stages
+    // (même départ que la validation des réglages, voir app/game-settings)
+    if (!SHOW_STAGE_LENGTH_SETTING) {
+      setSettings(normalizeSettings({ ...settings, timeLimit: null }));
+      resetAllResults();
+      router.push('/stage-select');
+      return;
+    }
     router.push('/game-settings');
   };
 
@@ -165,7 +178,7 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         variant="light"
         tone="rouge"
         size="sm"
-        title="Back"
+        title={t('common.back')}
         onPress={onBack}
       />
     </View>
@@ -179,7 +192,7 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         isWide && styles.titleWide,
       ]}
     >
-      Select the number of players/teams
+      {t('players.title')}
     </Text>
   );
 
@@ -218,7 +231,7 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
         {/* Bouton Add player/team bleu solid, dans le bloc */}
         <View style={styles.addButtonRow}>
           <Button
-            title="Add player/team"
+            title={t('players.add')}
             variant="solid"
             tone="blue"
             size="sm"
@@ -235,7 +248,7 @@ export function PlayerSetupScreen({ onBack, onConfirm }) {
       {/* Gros bouton Start game vert solid */}
       <View style={[styles.footer, isWide && styles.footerWide]}>
         <Button
-          title="Continue"
+          title={t('common.continue')}
           variant="solid"
           tone="green"
           size="lg"

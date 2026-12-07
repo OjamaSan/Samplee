@@ -27,7 +27,7 @@ const COVER_FRAME = 3;
  *  - title : "Artiste - Morceau (1999)"
  *  - coverSource
  *  - color : couleur des textes
- *  - label? : petite ligne au-dessus du titre ("Original sample", "Answer"…)
+ *  - label? : petite ligne au-dessus du titre ("Original track", "Answer"…)
  *  - renderCoverOverlay? : (coverSize) => élément affiché par-dessus la
  *    cover (ex. modifications du sample, voir SampleTweaks)
  */
