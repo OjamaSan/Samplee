@@ -9,6 +9,9 @@
 //  - music : un extrait musical, avec sa pochette et un vinyle qui tourne.
 //    record : 'original' (Breakwater) ou 'sampler' (Daft Punk).
 //    volume? : volume du morceau (0..1), pour l'équilibrer avec l'autre.
+//    beat : { bpm, first } : tempo du morceau et instant de son premier
+//    temps dans l'extrait (secondes), pour que les persos hochent la tête
+//    en rythme (mesurés sur les fichiers audio).
 //    fromOriginal? : { seconds, crossfade } : on réécoute d'abord le début
 //    de l'original (son vinyle sort), puis fondu enchaîné vers ce morceau
 //    (le vinyle de l'original rentre, celui-ci sort).
@@ -47,6 +50,7 @@ export const SAMPLING_SCRIPT = [
     record: 'original',
     // source : l'extrait de la question (audioSource)
     duration: 11.78,
+    beat: { bpm: 111.75, first: 0.43 },
   },
   {
     kind: 'line',
@@ -140,6 +144,7 @@ export const SAMPLING_SCRIPT = [
     record: 'sampler',
     source: require('../../assets/audio/sampling/robot_rock.mp3'),
     duration: 18.05,
+    beat: { bpm: 112, first: 0.38 },
     // Robot Rock est mixé ~7 dB plus fort que Breakwater : -6 dB
     volume: 0.5,
     fromOriginal: { seconds: 6, crossfade: 2 },
@@ -341,6 +346,23 @@ export function getPlayingRecord(step, time) {
   if (step?.kind !== 'music' || time >= step.audioEnd) return null;
   if (step.swapAt != null) return time < step.swapAt ? 'original' : 'sampler';
   return step.record;
+}
+
+const ORIGINAL_BEAT = SAMPLING_SCRIPT.find((s) => s.record === 'original')?.beat;
+
+/**
+ * Rythme de la musique qui joue à l'instant `time` : { bpm, origin } où
+ * origin = instant d'un temps fort dans la vidéo (secondes), ou null hors
+ * musique.
+ */
+export function getGroove(step, time) {
+  const record = getPlayingRecord(step, time);
+  if (!record) return null;
+  if (step.swapAt != null && record === 'original') {
+    return { bpm: ORIGINAL_BEAT.bpm, origin: step.audioStart + ORIGINAL_BEAT.first };
+  }
+  const start = step.swapAt ?? step.audioStart;
+  return { bpm: step.beat.bpm, origin: start + step.beat.first };
 }
 
 /** Instant où la pochette d'un disque apparaît (début de son premier passage). */

@@ -8,6 +8,7 @@
 // d'avance (voir lib/audioSequence.js) et l'image suit l'horloge, ce qui
 // garde répliques, sous-titres et animations calés sur le son.
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
@@ -16,6 +17,7 @@ import { AVATARS } from '../../data/avatars';
 import { getQuestionById } from '../../data/questions';
 import {
   buildSamplingTimeline,
+  getGroove,
   getPlayingRecord,
   getRecordAppearance,
   SAMPLING_QUESTION_ID,
@@ -59,6 +61,27 @@ const FRAME_PADDING = 16;
  * - continueLabel / onContinue : bouton affiché à la fin (ex. « On joue ! »
  *   quand la vidéo est proposée avant une partie) ; sinon « Retour »
  */
+// Haut-parleur : ses ondes s'animent pendant la vidéo
+const SOUND_ICONS = ['volume-low', 'volume-medium', 'volume-high', 'volume-medium'];
+const SOUND_STEP_MS = 260;
+
+function SoundIcon({ playing, label }) {
+  const [frame, setFrame] = useState(2);
+  useEffect(() => {
+    if (!playing) {
+      setFrame(2);
+      return undefined;
+    }
+    const id = setInterval(() => setFrame((f) => (f + 1) % SOUND_ICONS.length), SOUND_STEP_MS);
+    return () => clearInterval(id);
+  }, [playing]);
+  return (
+    <View accessible accessibilityLabel={label}>
+      <Ionicons name={SOUND_ICONS[frame]} size={28} color={theme.colors.rouge[100]} />
+    </View>
+  );
+}
+
 export function SamplingVideoScreen({ onBack, continueLabel, onContinue }) {
   const t = useT();
   const { language } = useLanguage();
@@ -99,6 +122,14 @@ export function SamplingVideoScreen({ onBack, continueLabel, onContinue }) {
   const speaker = step?.kind === 'line' ? step.speaker : null;
   // Disque qui joue : son vinyle est sorti, il rentre quand il s'arrête
   const playingRecord = getPlayingRecord(step, time);
+  // Musique : les persos hochent la tête en rythme
+  const grooveNow = getGroove(step, time);
+  const grooveBeatMs = grooveNow ? 60000 / grooveNow.bpm : null;
+  const grooveOriginMs = grooveNow ? startRef.current + grooveNow.origin * 1000 : null;
+  const groove = useMemo(
+    () => (grooveBeatMs ? { beatMs: grooveBeatMs, originMs: grooveOriginMs } : null),
+    [grooveBeatMs, grooveOriginMs]
+  );
   const isShown = (record) => time >= getRecordAppearance(timeline.steps, record);
   const subtitle = (() => {
     if (step?.kind !== 'line') return null;
@@ -122,7 +153,11 @@ export function SamplingVideoScreen({ onBack, continueLabel, onContinue }) {
       <View style={styles.backButtonWrapper}>
         <Button variant="light" tone="rouge" size="sm" title={t('common.back')} onPress={onBack} />
       </View>
-      <Text style={[theme.typography.headingLg, styles.title]}>{t('samplingVideo.title')}</Text>
+      {/* Titre et haut-parleur : la vidéo a du son, il faut l'activer */}
+      <View style={styles.titleRow}>
+        <Text style={[theme.typography.headingLg, styles.title]}>{t('samplingVideo.title')}</Text>
+        <SoundIcon playing={phase === 'playing'} label={t('samplingVideo.soundOn')} />
+      </View>
 
       <View
         style={styles.frame}
@@ -146,6 +181,7 @@ export function SamplingVideoScreen({ onBack, continueLabel, onContinue }) {
               head={getHead(SPEAKERS.guyman.avatarId)}
               size={headSize}
               speaking={speaker === 'guyman'}
+              groove={groove}
               pixelMouth={SPEAKERS.guyman.pixelMouth}
               bodyColor={SPEAKERS.guyman.bodyColor}
             />
@@ -154,6 +190,7 @@ export function SamplingVideoScreen({ onBack, continueLabel, onContinue }) {
                 head={getHead(SPEAKERS.thomas.avatarId)}
                 size={headSize}
                 speaking={speaker === 'thomas'}
+                groove={groove}
                 mouth={SPEAKERS.thomas.mouth}
                 bodyColor={SPEAKERS.thomas.bodyColor}
               />
@@ -399,9 +436,15 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     marginBottom: 16,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+  },
   title: {
     color: theme.colors.rouge[100],
-    marginBottom: 16,
+    flexShrink: 1,
   },
   frame: {
     backgroundColor: FRAME_COLOR,
