@@ -18,10 +18,51 @@ import { USE_NATIVE_DRIVER } from '../../lib/motion';
  *  - pixelMouth? : { x, y, pixels, pixel, color } : bouche en gros pixels
  *    affichée sur la visière (Guy-Man) : centre (x, y) et taille d'un pixel
  *    en fractions de la tête, nombre de pixels de large
+ *  - groove? : { beatMs, originMs } : de la musique joue → la tête hoche
+ *    en rythme. originMs = heure (Date.now) d'un temps fort.
  *  - bodyColor : couleur du buste
  */
-export function SamplingCharacter({ head, size, speaking, mouth, pixelMouth, bodyColor }) {
+export function SamplingCharacter({ head, size, speaking, mouth, pixelMouth, groove, bodyColor }) {
   const bob = useRef(new Animated.Value(0)).current;
+  const nod = useRef(new Animated.Value(0)).current;
+  const beatMs = groove?.beatMs;
+  const originMs = groove?.originMs;
+
+  // Hochement de tête en rythme : la tête descend sur chaque temps
+  useEffect(() => {
+    if (!beatMs) {
+      Animated.timing(nod, { toValue: 0, duration: 150, useNativeDriver: USE_NATIVE_DRIVER }).start();
+      return undefined;
+    }
+    let loop = null;
+    // Attente jusqu'au prochain temps, puis boucle d'un temps
+    const sincePulse = (((Date.now() - originMs) % beatMs) + beatMs) % beatMs;
+    const timer = setTimeout(() => {
+      nod.setValue(0);
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(nod, {
+            toValue: 1,
+            duration: beatMs * 0.22,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+          Animated.timing(nod, {
+            toValue: 0,
+            duration: beatMs * 0.78,
+            easing: Easing.inOut(Easing.sin),
+            useNativeDriver: USE_NATIVE_DRIVER,
+          }),
+        ])
+      );
+      loop.start();
+    }, (beatMs - sincePulse) % beatMs);
+    return () => {
+      clearTimeout(timer);
+      loop?.stop();
+    };
+  }, [beatMs, originMs, nod]);
+
   const tilt = useRef(new Animated.Value(0)).current;
   const jaw = useRef(new Animated.Value(0)).current;
 
@@ -77,6 +118,7 @@ export function SamplingCharacter({ head, size, speaking, mouth, pixelMouth, bod
   const headStyle = {
     transform: [
       { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -size * 0.07] }) },
+      { translateY: nod.interpolate({ inputRange: [0, 1], outputRange: [0, size * 0.045] }) },
       { rotate: tilt.interpolate({ inputRange: [-1, 1], outputRange: ['-4deg', '4deg'] }) },
     ],
   };

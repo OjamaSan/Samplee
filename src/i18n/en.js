@@ -126,6 +126,7 @@ export const en = {
   },
 
   samplingVideo: {
+    soundOn: 'This video has sound: turn your device sound on',
     title: 'What is sampling?',
     play: 'Play the video',
     replay: 'Watch again',

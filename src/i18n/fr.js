@@ -127,6 +127,7 @@ export const fr = {
   },
 
   samplingVideo: {
+    soundOn: 'Vidéo avec son : active le son de ton appareil',
     title: 'C’est quoi le sampling ?',
     play: 'Lancer la vidéo',
     replay: 'Revoir',
