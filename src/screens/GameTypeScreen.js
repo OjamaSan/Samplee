@@ -7,14 +7,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../components/Button';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { GAME_TYPES } from '../config/gameConfig';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
+// titleKey : titre du groupe (src/i18n), aucun pour le solo
 const GROUPS = [
-  { id: 'solo', title: null },
-  { id: 'multi', title: 'Multiplayer' },
+  { id: 'solo', titleKey: null },
+  { id: 'multi', titleKey: 'gameType.multiplayer' },
 ];
 
 export function GameTypeScreen({ onBack, onSelect }) {
+  const t = useT();
   return (
     <ScreenContainer
       scroll
@@ -26,23 +29,23 @@ export function GameTypeScreen({ onBack, onSelect }) {
           variant="light"
           tone="rouge"
           size="sm"
-          title="Back"
+          title={t('common.back')}
           onPress={onBack}
         />
       </View>
 
       <Text style={[theme.typography.headingLg, styles.title]}>
-        How do you want to play?
+        {t('gameType.title')}
       </Text>
 
       {GROUPS.map((group) => (
         <View key={group.id} style={styles.group}>
-          {group.title && (
+          {group.titleKey && (
             <Text style={[theme.typography.headingSm, styles.groupTitle]}>
-              {group.title}
+              {t(group.titleKey)}
             </Text>
           )}
-          {GAME_TYPES.filter((t) => t.group === group.id).map((type) => (
+          {GAME_TYPES.filter((type) => type.group === group.id).map((type) => (
             <GameTypeCard
               key={type.id}
               type={type}
@@ -56,6 +59,7 @@ export function GameTypeScreen({ onBack, onSelect }) {
 }
 
 function GameTypeCard({ type, onPress }) {
+  const t = useT();
   const disabled = !type.enabled;
   return (
     <Pressable
@@ -76,16 +80,16 @@ function GameTypeCard({ type, onPress }) {
             styles.cardTitle,
           ]}
         >
-          {type.title}
+          {t(`gameType.types.${type.id}.title`)}
         </Text>
         {disabled && (
           <View style={styles.soonTag}>
-            <Text style={styles.soonText}>Coming soon</Text>
+            <Text style={styles.soonText}>{t('common.comingSoon')}</Text>
           </View>
         )}
       </View>
       <Text style={styles.cardDescription}>
-        {type.description}
+        {t(`gameType.types.${type.id}.description`)}
       </Text>
     </Pressable>
   );

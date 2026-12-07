@@ -22,19 +22,34 @@
 //   correctionIndex, revealed, correctionInfo : correction en cours
 //                   (l'hôte les met à jour au fil de l'audio de correction,
 //                   tous les écrans suivent)
-//   playback       : { kind: 'sample' | 'correction', questionId, startedAt,
-//                   duration } tant que l'hôte joue un extrait, pour que
-//                   tous les écrans affichent la progression. Effacé à
-//                   l'arrêt et à chaque changement d'étape.
-//   settings       : { timeLimit?, hostRole } réglages choisis par l'hôte
-//                   (voir gameConfig). hostRole 'gameMaster' : l'hôte anime
-//                   sans répondre ni figurer au classement.
+//   playback       : lecture d'un extrait (voir online/useOnlinePlayback),
+//                   effacée à chaque changement d'étape.
+//                   - son chez l'hôte : { kind: 'sample' | 'correction',
+//                     questionId, startedAt, duration } tant que l'hôte joue
+//                     l'extrait (effacé à l'arrêt), pour que tous les écrans
+//                     affichent la progression ;
+//                   - son sur chaque appareil : { kind, questionId, startsAt,
+//                     duration } départ commun (horloge du serveur) choisi
+//                     par l'hôte ; gardé après la fin (l'extrait a été joué).
+//   ready/{kind}/{questionId}/{uid}: true quand l'extrait est chargé sur
+//                   l'appareil du joueur (son sur chaque appareil) ← écrit
+//                   par le joueur. Effacé à chaque changement d'étape.
+//   hostSeen       : signal de vie de l'hôte (horloge du serveur), écrit
+//                   toutes les 3 s tant que son écran est ouvert.
+//   pausedAt       : début de la pause, posé par un joueur quand l'hôte est
+//                   absent (déconnecté ou plus de signal de vie) : la partie
+//                   est en pause jusqu'à son retour (voir
+//                   usePauseWhenHostAbsent, resumeGame).
+//   settings       : { timeLimit?, hostRole, audio } réglages choisis par
+//                   l'hôte (voir gameConfig). hostRole 'gameMaster' : l'hôte
+//                   anime sans répondre ni figurer au classement. audio
+//                   'everyone' : le son sort sur chaque appareil (Remote).
 //   timer          : { questionId, startedAt } compte à rebours de la question
 //                   en cours (si limite de temps), lancé par l'hôte à la
 //                   première lecture de l'extrait. Effacé à chaque
 //                   changement d'étape.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   get,
   onDisconnect,
@@ -46,12 +61,13 @@ import {
   update,
 } from 'firebase/database';
 import { isPerQuestionCorrection, normalizeSettings } from '../config/gameConfig';
+import { t } from '../i18n';
 import { computeScoreForPlayer } from '../lib/checkAnswer';
 import { createRound, getRoundQuestions } from '../lib/rounds';
 import { db, ensureSignedIn } from './firebase';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 12;
 
 // Pas de lettres ambiguës (O/0, I/1/L) pour que le code se lise à voix haute
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -100,6 +116,9 @@ export function sanitizeName(raw) {
 
 const roomRef = (code) => ref(db, `rooms/${code}`);
 
+// Ce qui est remis à zéro à chaque changement d'étape (question, phase…)
+const STEP_RESET = { playback: null, timer: null, ready: null };
+
 /** Réglages de la partie, complets (valeurs par défaut si absents). */
 export function getRoomSettings(room) {
   return normalizeSettings(room?.settings);
@@ -110,12 +129,24 @@ export function isHostGameMaster(room) {
   return getRoomSettings(room).hostRole === 'gameMaster';
 }
 
+/** Le son des extraits sort-il sur chaque appareil (Remote) ? */
+export function isAudioOnAllDevices(room) {
+  return getRoomSettings(room).audio === 'everyone';
+}
+
+/** Partie en pause (hôte déconnecté) ? */
+export function isRoomPaused(room) {
+  return typeof room?.pausedAt === 'number';
+}
+
 /** Réglages tels qu'enregistrés dans Firebase (pas de null). */
 function settingsForDb(settings) {
   const normalized = normalizeSettings(settings);
   return {
     hostRole: normalized.hostRole,
     stageLength: normalized.stageLength,
+    // Absent = son chez l'hôte (parties créées avant le réglage)
+    ...(normalized.audio !== 'host' && { audio: normalized.audio }),
     ...(normalized.timeLimit != null && { timeLimit: normalized.timeLimit }),
   };
 }
@@ -150,7 +181,7 @@ export async function createRoom(profile, settings) {
     return code;
   }
 
-  throw new Error('Could not create a game, please try again.');
+  throw new Error(t('online.errors.createFailed'));
 }
 
 /** L'hôte modifie les réglages (depuis la salle d'attente). */
@@ -168,7 +199,7 @@ export async function joinRoom(code, profile) {
   const snapshot = await get(roomRef(code));
 
   if (!snapshot.exists()) {
-    throw new Error(`No game found with code ${code}.`);
+    throw new Error(t('online.errors.notFound', { code }));
   }
 
   const room = snapshot.val();
@@ -177,18 +208,16 @@ export async function joinRoom(code, profile) {
 
   if (!alreadyIn) {
     if (room.phase !== 'lobby') {
-      throw new Error('This game has already started.');
+      throw new Error(t('online.errors.started'));
     }
     if (countCompetitors(room, players) >= MAX_PLAYERS) {
-      throw new Error('This game is full.');
+      throw new Error(t('online.errors.full'));
     }
   }
 
   // Deux joueurs ne peuvent pas avoir le même pseudo (l'avatar, si)
   if (isNameTaken(players, profile.name, uid)) {
-    throw new Error(
-      `The name "${sanitizeName(profile.name)}" is already taken in this game. Please choose another one.`
-    );
+    throw new Error(t('online.errors.nameTaken', { name: sanitizeName(profile.name) }));
   }
 
   await set(ref(db, `rooms/${code}/players/${uid}`), {
@@ -224,7 +253,7 @@ export async function kickPlayer(code, playerUid) {
 
 /** L'hôte fait passer la partie à l'étape suivante. */
 export async function setPhase(code, phase, extra = {}) {
-  await update(roomRef(code), { phase, playback: null, timer: null, ...extra });
+  await update(roomRef(code), { phase, ...STEP_RESET, ...extra });
 }
 
 // ---------- Limite de temps ----------
@@ -239,9 +268,11 @@ export async function startQuestionTimer(code, questionId) {
 
 /**
  * Fin du compte à rebours de cette question (ms, horloge du serveur),
- * ou null : pas de limite de temps, ou pas encore démarré.
+ * ou null : pas de limite de temps, pas encore démarré, ou partie en
+ * pause (le temps écoulé pendant la pause est rendu à la reprise).
  */
 export function getTimerEndsAt(room, questionId) {
+  if (isRoomPaused(room)) return null;
   const { timeLimit } = getRoomSettings(room);
   const timer = room?.timer;
   if (timeLimit == null || !timer || timer.questionId !== questionId) return null;
@@ -264,6 +295,26 @@ export async function startPlayback(code, { kind, questionId, duration }) {
 /** L'hôte signale la fin (ou l'arrêt) de la lecture. */
 export async function stopPlayback(code) {
   await remove(ref(db, `rooms/${code}/playback`));
+}
+
+/**
+ * Son sur chaque appareil : l'hôte fixe le départ commun de la lecture
+ * (startsAt : ms, horloge du serveur, un peu dans le futur pour que
+ * chaque appareil ait le temps de recevoir l'ordre).
+ */
+export async function schedulePlayback(code, { kind, questionId, duration, startsAt }) {
+  await set(ref(db, `rooms/${code}/playback`), { kind, questionId, duration, startsAt });
+}
+
+/** Son sur chaque appareil : l'extrait est chargé sur l'appareil du joueur. */
+export async function markReady(code, kind, questionId) {
+  const uid = await ensureSignedIn();
+  await set(ref(db, `rooms/${code}/ready/${kind}/${questionId}/${uid}`), true);
+}
+
+/** Joueurs dont l'appareil a chargé cet extrait : { [uid]: true } */
+export function getReadyFor(room, kind, questionId) {
+  return room?.ready?.[kind]?.[questionId] ?? {};
 }
 
 /** Lecture en cours pour cet extrait, ou null. */
@@ -335,8 +386,7 @@ export async function startStage(code, room, stageId, difficulty) {
     },
     questionIndex: 0,
     questionId: round.questionIds[0],
-    playback: null,
-    timer: null,
+    ...STEP_RESET,
   });
 }
 
@@ -349,14 +399,13 @@ export async function goToPreviousQuestion(code, room) {
   await update(roomRef(code), {
     questionIndex: prevIndex,
     questionId: questions[prevIndex].id,
-    playback: null,
-    timer: null,
+    ...STEP_RESET,
   });
 }
 
 /** L'hôte quitte une partie en cours : elle se termine pour tout le monde. */
 export async function endGame(code) {
-  await update(roomRef(code), { phase: 'closed', playback: null, timer: null });
+  await update(roomRef(code), { phase: 'closed', ...STEP_RESET });
 }
 
 /**
@@ -373,18 +422,16 @@ export async function goToNextQuestion(code, room) {
       correctionIndex: room.questionIndex ?? 0,
       revealed: false,
       correctionInfo: '',
-      playback: null,
-      timer: null,
+      ...STEP_RESET,
     });
   } else if (nextIndex < questions.length) {
     await update(roomRef(code), {
       questionIndex: nextIndex,
       questionId: questions[nextIndex].id,
-      playback: null,
-      timer: null,
+      ...STEP_RESET,
     });
   } else {
-    await update(roomRef(code), { phase: 'stageEnd', playback: null, timer: null });
+    await update(roomRef(code), { phase: 'stageEnd', ...STEP_RESET });
   }
 }
 
@@ -470,6 +517,7 @@ export async function startCorrection(code) {
     revealed: false,
     correctionInfo: '',
     playback: null,
+    ready: null,
   });
 }
 
@@ -482,14 +530,13 @@ export async function goToNextCorrection(code, room) {
   const nextIndex = (room.correctionIndex ?? 0) + 1;
 
   if (nextIndex >= questions.length) {
-    await update(roomRef(code), { phase: 'stageScore', playback: null, timer: null });
+    await update(roomRef(code), { phase: 'stageScore', ...STEP_RESET });
   } else if (isPerQuestionCorrection()) {
     await update(roomRef(code), {
       phase: 'question',
       questionIndex: nextIndex,
       questionId: questions[nextIndex].id,
-      playback: null,
-      timer: null,
+      ...STEP_RESET,
     });
   } else {
     await update(roomRef(code), {
@@ -497,6 +544,7 @@ export async function goToNextCorrection(code, room) {
       revealed: false,
       correctionInfo: '',
       playback: null,
+      ready: null,
     });
   }
 }
@@ -508,8 +556,11 @@ export async function updateCorrection(code, changes) {
 
 /** L'hôte relance une partie avec les mêmes joueurs (scores remis à zéro). */
 export async function playAgain(code) {
+  // Retour à la salle d'attente : les joueurs restent, d'autres peuvent
+  // rejoindre, et l'hôte peut changer les réglages
   await update(roomRef(code), {
-    phase: 'stageSelect',
+    phase: 'lobby',
+    pausedAt: null,
     answers: null,
     rounds: null,
     roundId: null,
@@ -519,8 +570,7 @@ export async function playAgain(code) {
     correctionIndex: null,
     revealed: null,
     correctionInfo: null,
-    playback: null,
-    timer: null,
+    ...STEP_RESET,
   });
 }
 
@@ -603,6 +653,142 @@ export function usePresence(code, uid, enabled) {
       remove(presenceRef).catch(() => {});
     };
   }, [code, uid, enabled]);
+}
+
+/**
+ * Cet appareil est-il connecté à Firebase ? null tant que la première
+ * connexion n'est pas établie (ne pas confondre avec une perte de réseau).
+ */
+export function useConnected() {
+  const [connected, setConnected] = useState(null);
+  useEffect(
+    () =>
+      onValue(ref(db, '.info/connected'), (snapshot) => {
+        const value = snapshot.val() === true;
+        // Avant la première connexion, Firebase répond "false" : on attend
+        setConnected((prev) => (value ? true : prev === null ? null : false));
+      }),
+    []
+  );
+  return connected;
+}
+
+/** Intervalle du signal de vie de l'hôte (ms). */
+const HOST_HEARTBEAT_MS = 3000;
+/** Sans signal de vie depuis ce délai, l'hôte est considéré absent (ms). */
+export const HOST_TIMEOUT_MS = 10000;
+/** L'hôte doit être absent depuis ce délai avant la pause (ms) : un simple
+ *  rechargement de page ne met pas la partie en pause. */
+const HOST_ABSENCE_GRACE_MS = 3000;
+
+/**
+ * Signal de vie de l'hôte : tant que son écran est ouvert et connecté, il
+ * écrit hostSeen (horloge du serveur) toutes les HOST_HEARTBEAT_MS. Un
+ * téléphone verrouillé ou une application en arrière-plan ne l'écrit plus :
+ * les joueurs voient l'hôte absent bien avant que Firebase ne détecte la
+ * coupure (ce qui peut prendre une minute).
+ */
+export function useHostHeartbeat(code, isHost) {
+  const connected = useConnected();
+  useEffect(() => {
+    if (!code || !isHost || connected !== true) return undefined;
+    const seenRef = ref(db, `rooms/${code}/hostSeen`);
+    const beat = () => set(seenRef, serverTimestamp()).catch(() => {});
+    beat();
+    const interval = setInterval(beat, HOST_HEARTBEAT_MS);
+    return () => clearInterval(interval);
+  }, [code, isHost, connected]);
+  return connected;
+}
+
+/**
+ * L'hôte est-il absent ? (déconnecté selon Firebase, ou plus de signal de
+ * vie depuis HOST_TIMEOUT_MS). serverNow : Date.now() + offset.
+ */
+export function isHostAbsent(room, serverNow) {
+  if (!room?.hostUid) return false;
+  if (!room.presence?.[room.hostUid]) return true;
+  const seen = room.hostSeen;
+  return typeof seen === 'number' && serverNow - seen > HOST_TIMEOUT_MS;
+}
+
+/**
+ * Chez les joueurs : met la partie en pause quand l'hôte est absent depuis
+ * HOST_ABSENCE_GRACE_MS. La pause part de son dernier signal de vie : le
+ * temps perdu depuis sera rendu à la reprise (voir resumeGame). Le premier
+ * joueur qui la pose gagne, les règles Firebase refusent les suivants.
+ *  - enabled : joueur inscrit (pas l'hôte), partie en cours
+ */
+export function usePauseWhenHostAbsent(code, room, offset, enabled) {
+  const absentSinceRef = useRef(null);
+  const roomRef_ = useRef(room);
+  roomRef_.current = room;
+
+  useEffect(() => {
+    if (!code || !enabled) return undefined;
+    const check = () => {
+      const current = roomRef_.current;
+      if (!current || isRoomPaused(current)) {
+        absentSinceRef.current = null;
+        return;
+      }
+      const now = Date.now();
+      if (!isHostAbsent(current, now + offset)) {
+        absentSinceRef.current = null;
+        return;
+      }
+      if (absentSinceRef.current == null) absentSinceRef.current = now;
+      if (now - absentSinceRef.current < HOST_ABSENCE_GRACE_MS) return;
+      absentSinceRef.current = null;
+      const seen = current.hostSeen;
+      set(
+        ref(db, `rooms/${code}/pausedAt`),
+        typeof seen === 'number' ? seen : serverTimestamp()
+      ).catch(() => {});
+    };
+    check();
+    const interval = setInterval(check, 1000);
+    return () => clearInterval(interval);
+  }, [code, offset, enabled]);
+}
+
+/**
+ * L'hôte reprend une partie en pause :
+ *  - le compte à rebours est décalé de la durée de la pause (on rend aux
+ *    joueurs le temps perdu) ;
+ *  - un extrait joué sur chaque appareil qui était en cours est effacé :
+ *    il sera relancé pour tout le monde (voir useOnlinePlayback).
+ *  - offset : écart avec l'horloge du serveur (useServerTimeOffset)
+ */
+export async function resumeGame(code, room, offset = 0) {
+  if (!isRoomPaused(room)) return;
+  const now = Date.now() + offset;
+  const pauseMs = Math.max(0, now - room.pausedAt);
+  // Signal de vie rafraîchi tout de suite : sinon les joueurs, voyant
+  // encore l'ancien, remettraient la partie en pause
+  const changes = { pausedAt: null, hostSeen: serverTimestamp() };
+
+  // Seulement si le temps n'était pas déjà écoulé au moment de la pause
+  const startedAt = room.timer?.startedAt;
+  const { timeLimit } = getRoomSettings(room);
+  if (
+    typeof startedAt === 'number' &&
+    timeLimit != null &&
+    startedAt + timeLimit * 1000 > room.pausedAt
+  ) {
+    // Jamais dans le futur (refusé par les règles Firebase)
+    changes['timer/startedAt'] = Math.min(startedAt + pauseMs, now - 1000);
+  }
+
+  const playback = room.playback;
+  if (
+    typeof playback?.startsAt === 'number' &&
+    room.pausedAt < playback.startsAt + (playback.duration ?? 0) * 1000
+  ) {
+    changes.playback = null;
+  }
+
+  await update(roomRef(code), changes);
 }
 
 /** Nombre de joueurs qui répondent (sans l'hôte s'il est maître du jeu). */

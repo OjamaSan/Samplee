@@ -9,6 +9,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { USE_NATIVE_DRIVER } from '../lib/motion';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 const UP_COLOR = theme.colors.green[300];
@@ -66,6 +67,7 @@ export function SampleTweaks({ text, compact = false }) {
 }
 
 function TweakChip({ tweak, compact }) {
+  const t = useT();
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.spring(pop, {
@@ -111,7 +113,10 @@ function TweakChip({ tweak, compact }) {
   const label =
     tweak.kind === 'fx'
       ? tweak.label
-      : `${tweak.kind} ${tweak.value >= 0 ? 'up' : 'down'} ${Math.abs(tweak.value)}`;
+      : t(tweak.value >= 0 ? 'correction.tweakUp' : 'correction.tweakDown', {
+          kind: tweak.kind,
+          value: Math.abs(tweak.value),
+        });
 
   return (
     <Animated.View

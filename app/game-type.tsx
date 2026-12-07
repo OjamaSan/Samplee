@@ -6,6 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import GameTypeScreen from '@/src/screens/GameTypeScreen';
 import { usePlayers } from '@/src/context/PlayersContext';
+import { openGameType } from '@/src/lib/gameTypeFlow';
+import { hasSeenSamplingIntro } from '@/src/lib/samplingIntro';
 
 const GameTypeScreenAny = GameTypeScreen as any;
 
@@ -13,21 +15,13 @@ export default function GameTypeRoute() {
   const { setMode } = usePlayers() as any;
 
   const handleSelect = (typeId: string) => {
-    switch (typeId) {
-      case 'single':
-        setMode('single');
-        router.push('/game-settings');
-        break;
-      case 'oneDevice':
-        setMode('oneDevice');
-        router.push('/(tabs)/player-setup');
-        break;
-      case 'sameRoom':
-        router.push('/online');
-        break;
-      default:
-        break;
+    // Toute première partie sur l'appareil : on s'assure d'abord que tout
+    // le monde sait ce qu'est le sampling
+    if (!hasSeenSamplingIntro()) {
+      router.push({ pathname: '/sampling-check', params: { type: typeId } });
+      return;
     }
+    openGameType(typeId, setMode);
   };
 
   return (

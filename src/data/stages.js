@@ -7,17 +7,17 @@
 // sans filtre) pioche dans tout le pool et apparaît en tête des deux
 // onglets.
 
+import { t } from '../i18n';
 import { AVATARS } from './avatars';
 import { QUESTION_POOL } from './questions';
 
 /** Sous ce nombre de morceaux, un stage est affiché mais pas jouable. */
 export const MIN_STAGE_TRACKS = 3;
 
-export const STAGE_TYPES = [
-  { id: 'genre', title: 'Genres' },
-  { id: 'decade', title: 'Decades' },
-];
+// Nom de l'onglet : stageSelect.tabs.<id> dans src/i18n
+export const STAGE_TYPES = [{ id: 'genre' }, { id: 'decade' }];
 
+// Nom affiché : stages.<id> dans src/i18n (voir getStageTitle)
 // avatarIds : voir src/data/avatars.js
 // illustration : objet dessiné au fond de la carte (voir StageIllustration) :
 // appareil d'écoute de la décennie, ou instrument typique du genre
@@ -27,7 +27,6 @@ export const STAGES = [
     id: 'mix',
     type: 'all',
     filter: {},
-    title: 'Mix',
     // Couleur des écrans de jeu ; la carte, elle, reprend en bandes
     // les couleurs de tous les autres stages (voir StageCard)
     colorFamily: 'rouge',
@@ -39,7 +38,6 @@ export const STAGES = [
     id: 'genre-rnb',
     type: 'genre',
     filter: { genre: 'rnb' },
-    title: 'RnB',
     colorFamily: 'turquoise',
     illustration: 'piano',
     avatarIds: ['rnb_01', 'rnb_02'],
@@ -48,7 +46,6 @@ export const STAGES = [
     id: 'genre-house',
     type: 'genre',
     filter: { genre: 'house' },
-    title: 'House',
     colorFamily: 'cobalt',
     illustration: 'drumMachine',
     avatarIds: ['hs_01', 'hs_02'],
@@ -57,7 +54,6 @@ export const STAGES = [
     id: 'genre-pop',
     type: 'genre',
     filter: { genre: 'pop' },
-    title: 'Pop',
     colorFamily: 'green',
     illustration: 'microphone',
     avatarIds: ['pop_01', 'pop_02'],
@@ -66,7 +62,6 @@ export const STAGES = [
     id: 'genre-edm',
     type: 'genre',
     filter: { genre: 'edm' },
-    title: 'EDM',
     colorFamily: 'blue',
     illustration: 'synth',
     avatarIds: ['edm_01', 'edm_02'],
@@ -75,7 +70,6 @@ export const STAGES = [
     id: 'genre-rap',
     type: 'genre',
     filter: { genre: 'rap' },
-    title: 'Rap',
     colorFamily: 'purple',
     illustration: 'sampler',
     avatarIds: ['rap_01', 'rap_02'],
@@ -84,7 +78,6 @@ export const STAGES = [
     id: 'genre-reggaeton',
     type: 'genre',
     filter: { genre: 'reggaeton' },
-    title: 'Reggaeton',
     colorFamily: 'yellow',
     illustration: 'bongos',
     avatarIds: ['reggaeton_01', 'reggaeton_02'],
@@ -96,7 +89,6 @@ export const STAGES = [
     id: 'decade-1990s',
     type: 'decade',
     filter: { decade: '1990s' },
-    title: '90s',
     colorFamily: 'purple',
     illustration: 'boombox',
     avatarIds: ['rap_01', 'rap_02', 'rnb_02'], // Tupac, Biggie, Mary J. Blige
@@ -105,7 +97,6 @@ export const STAGES = [
     id: 'decade-2000s',
     type: 'decade',
     filter: { decade: '2000s' },
-    title: '2000s',
     colorFamily: 'turquoise',
     illustration: 'ipod',
     avatarIds: ['rnb_01', 'hs_01', 'hs_02'], // Usher, Daft Punk
@@ -114,7 +105,6 @@ export const STAGES = [
     id: 'decade-2010s',
     type: 'decade',
     filter: { decade: '2010s' },
-    title: '2010s',
     colorFamily: 'blue',
     illustration: 'smartphone',
     avatarIds: ['pop_02', 'edm_01', 'edm_02'], // Ed Sheeran, Avicii, David Guetta
@@ -123,7 +113,6 @@ export const STAGES = [
     id: 'decade-2020s',
     type: 'decade',
     filter: { decade: '2020s' },
-    title: '2020s',
     colorFamily: 'green',
     illustration: 'earbuds',
     avatarIds: ['reggaeton_01', 'reggaeton_02', 'pop_01'], // Bad Bunny, Rosalía, Taylor Swift
@@ -140,6 +129,12 @@ export function getThemedStageColors() {
   return [
     ...new Set(STAGES.filter((s) => s.type !== 'all').map((s) => s.colorFamily)),
   ];
+}
+
+/** Nom du stage dans la langue courante. */
+export function getStageTitle(stageOrId) {
+  const id = typeof stageOrId === 'string' ? stageOrId : stageOrId?.id;
+  return id ? t(`stages.${id}`) : '';
 }
 
 export function getStageById(stageId) {

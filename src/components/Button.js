@@ -1,6 +1,6 @@
 // src/components/Button.js
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -25,7 +25,12 @@ import { theme } from '../theme/theme';
  *      d'une teinte un peu plus foncée que l'état enfoncé (barre de progression).
  *  - minWidth?: number : remplace la largeur mini par défaut (ex. 0 quand le
  *      bouton doit pouvoir rétrécir avec l'écran).
+ *
+ * Un texte trop long pour la largeur du bouton (ex. libellés français) est
+ * rapetissé pour tenir, jusqu'à MIN_TEXT_SCALE, puis coupé par "…".
  */
+const MIN_TEXT_SCALE = 0.6;
+
 export function Button({
   title,
   icon,
@@ -40,6 +45,11 @@ export function Button({
   minWidth: minWidthProp,
 }) {
   const pressedAnim = useRef(new Animated.Value(active ? 1 : 0)).current;
+  // Ajustement du texte : largeur du bouton, de l'icône, et largeur
+  // naturelle du texte (mesurée hors écran, à la taille normale)
+  const [buttonWidth, setButtonWidth] = useState(0);
+  const [iconWidth, setIconWidth] = useState(0);
+  const [textWidth, setTextWidth] = useState(0);
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -113,6 +123,22 @@ export function Button({
       ? theme.typography.headingMd
       : theme.typography.headingSm;
 
+  const availableWidth =
+    buttonWidth - 2 * paddingHorizontal - (icon && title ? iconWidth + 8 : 0);
+  const textScale =
+    title && buttonWidth > 0 && textWidth > availableWidth
+      ? Math.max(MIN_TEXT_SCALE, availableWidth / textWidth)
+      : 1;
+  const fittedTextStyle =
+    textScale < 1
+      ? {
+          fontSize: Math.floor(textStyle.fontSize * textScale),
+          ...(textStyle.lineHeight
+            ? { lineHeight: Math.ceil(textStyle.lineHeight * textScale) }
+            : null),
+        }
+      : null;
+
   return (
     <View
       style={[
@@ -124,6 +150,18 @@ export function Button({
         style,
       ]}
     >
+      {title ? (
+        <View pointerEvents="none" style={styles.measureClip}>
+          <View style={styles.measureRow}>
+            <Text
+              style={[textStyle, styles.text]}
+              onLayout={(e) => setTextWidth(e.nativeEvent.layout.width)}
+            >
+              {title}
+            </Text>
+          </View>
+        </View>
+      ) : null}
       <Pressable
         disabled={disabledProp}
         style={styles.pressable}
@@ -195,6 +233,7 @@ export function Button({
 
               {/* Bouton */}
               <Animated.View
+                onLayout={(e) => setButtonWidth(e.nativeEvent.layout.width)}
                 style={[
                   styles.buttonBase,
                   {
@@ -227,6 +266,7 @@ export function Button({
                 <View style={styles.contentRow}>
                   {renderedIcon && (
                     <View
+                      onLayout={(e) => setIconWidth(e.nativeEvent.layout.width)}
                       style={[
                         styles.iconWrapper,
                         title && { marginRight: 8 },
@@ -240,6 +280,7 @@ export function Button({
                       style={[
                         textStyle,
                         styles.text,
+                        fittedTextStyle,
                         { color: textColor },
                       ]}
                       numberOfLines={1}
@@ -293,6 +334,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    maxWidth: '100%',
+  },
+  // Mesure du texte : hors de la vue, dans une rangée assez large pour
+  // qu'il ne passe jamais à la ligne
+  measureClip: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    height: 0,
+    overflow: 'hidden',
+    opacity: 0,
+  },
+  measureRow: {
+    width: 10000,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
   iconWrapper: {
     justifyContent: 'center',
@@ -300,5 +358,6 @@ const styles = StyleSheet.create({
   },
   text: {
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

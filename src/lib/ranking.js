@@ -3,6 +3,8 @@
 // Classement avec égalités : les joueurs à égalité partagent le même rang,
 // et le rang suivant n'est pas sauté (1, 1, 2…), comme sur les podiums.
 
+import { t } from '../i18n';
+
 export const MAX_PODIUM_SLOTS = 4;
 
 /**
@@ -34,25 +36,26 @@ export function getWinners(ranked) {
 /** "A", "A and B", "A, B and C" */
 export function joinNames(names) {
   if (names.length <= 1) return names[0] ?? '';
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(', ')}${t('ranking.and')}${names[names.length - 1]}`;
 }
 
 /**
  * Titre de victoire : "A wins …", "A and B win …", "It's a 4-way tie!".
+ *  - what : ce qui est gagné, déjà traduit ("the game", "this stage")
  * Retourne null s'il n'y a pas de gagnant.
  */
 export function getWinnersTitle(winners, what) {
   if (!winners.length) return null;
-  if (winners.length === 1) return `${winners[0].name} wins ${what} !`;
+  if (winners.length === 1) return t('ranking.wins', { name: winners[0].name, what });
   if (winners.length <= 3) {
-    return `${joinNames(winners.map((w) => w.name))} win ${what} !`;
+    return t('ranking.winPlural', { names: joinNames(winners.map((w) => w.name)), what });
   }
-  return `It's a ${winners.length}-way tie !`;
+  return t('ranking.tie', { count: winners.length });
 }
 
 /** Titre de fin en solo : "You scored 7 points !" */
 export function formatSoloScore(total) {
-  return `You scored ${total} point${total === 1 ? '' : 's'} !`;
+  return t('ranking.soloScore', { count: total });
 }
 
 /**

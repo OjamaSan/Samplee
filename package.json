@@ -8,6 +8,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "catalogue": "node scripts/build-catalogue.mjs",
     "deploy": "expo export -p web && npx firebase-tools@15.36.0 deploy --only hosting,database"
   },
   "dependencies": {
@@ -16,6 +17,7 @@
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",
     "expo": "~54.0.37",
+    "expo-asset": "~12.0.10",
     "expo-audio": "~1.1.1",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.14",

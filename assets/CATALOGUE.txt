@@ -1,0 +1,65 @@
+SAMPLEJAM — CATALOGUE DES MORCEAUX
+==================================
+
+Une ligne par question. Le numéro (N°) nomme tous les fichiers de la question :
+  assets/audio/NNNN_sample.mp3          extrait du morceau d'origine (joué pendant la question)
+  assets/audio/NNNN_correction.mp3      démonstration de la reprise (joué à la correction)
+  assets/images/covers/NNNN_sample.jpg  pochette du morceau d'origine
+  assets/images/covers/NNNN_answer.jpg  pochette du morceau à trouver
+
+Numéros à 4 chiffres, attribués dans l'ordre d'ajout, sans lien avec le genre ou
+le stage, jamais réattribués. « — » : fichier pas encore disponible.
+Difficulté : 1 = tube connu de tous, 3 = pour connaisseurs.
+Source : src/data/questions/ (champ ref). Mettre ce fichier à jour à chaque ajout.
+
+N°    Sample (mp3)     Correction (mp3)     Morceau d'origine                                                         Morceau à trouver                                                        Genres          Décennie  Diff.  Emprunt        Aussi acceptés
+----  ---------------  -------------------  ------------------------------------------------------------------------  -----------------------------------------------------------------------  --------------  --------  -----  -------------  ----------------------------------------------------
+0001  0001_sample.mp3  0001_correction.mp3  The Chi-Lites - Are You My Woman (Tell Me So) (1970)                      Beyonce ft. JAY-Z – Crazy In Love (2003)                                 rnb, pop        2000s     1      sample
+0002  0002_sample.mp3  0002_correction.mp3  Santana - Maria Maria (1999)                                              DJ Khaled ft. Rihanna, Bryson Tiller – Wild Thoughts (2017)              rnb             2010s     1      sample
+0003  0003_sample.mp3  0003_correction.mp3  The Moments - Love on a Two-Way Street (1968)                             Jay-Z ft. Alicia Keys – Empire State of Mind (2009)                      rap, rnb        2000s     1      sample
+0004  0004_sample.mp3  0004_correction.mp3  Will.I.Am - Impatient (2007)                                              Estelle ft. Kanye West – American Boy (2008)                             rnb, pop        2000s     1      sample
+0005  0005_sample.mp3  0005_correction.mp3  Balkan Beat Box - Hermetico (2007)                                        Jason Derulo ft. 2 Chainz – Talk Dirty (2013)                            rnb, rap        2010s     1      sample
+0006  0006_sample.mp3  0006_correction.mp3  Chaka Khan - Fate (1981)                                                  Stardust – Music Sounds Better With You (1998)                           house           1990s     1      sample
+0007  0007_sample.mp3  0007_correction.mp3  Boney M - Gotta Go Home (1979)                                            Duck Sauce – Barbra Streisand (2011)                                     house           2010s     2      sample
+0008  0008_sample.mp3  0008_correction.mp3  Edwin Birdsong - Cola Bottle Baby (1979)                                  Daft Punk – Harder Better Faster Stronger (2001)                         house           2000s     1      sample
+0009  0009_sample.mp3  0009_correction.mp3  Chic - Soup For One (1982)                                                Modjo – Lady (Hear Me Tonight) (2000)                                    house           2000s     1      sample
+0010  0010_sample.mp3  0010_correction.mp3  Silk - I Can't Stop (Turning You On) (1979)                               LF System – Afraid To Feel (2022)                                        house           2020s     2      sample
+0011  0011_sample.mp3  0011_correction.mp3  Jerry Rivera - Amore Como El Nuestro (1992)                               Shakira ft. Wyclef Jean – Hips Don't Lie (2005)                          pop, reggaeton  2000s     1      sample
+0012  0012_sample.mp3  0012_correction.mp3  Luiz Bonfá - Seville (1967)                                               Gotye ft. Kimbra – Somebody That I Used To Know (2011)                   pop             2010s     1      sample
+0013  0013_sample.mp3  0013_correction.mp3  Lata Mangeshkar and S. P. Balasubrahmanyam - Tere Mere Beech Mein (1981)  Britney Spears – Toxic (2003)                                            pop             2000s     1      sample
+0014  0014_sample.mp3  0014_correction.mp3  Gian Franco Reverberi - Last Men Standing (1968)                          Gnarls Barkley – Crazy (2006)                                            pop, rnb        2000s     1      sample
+0015  0015_sample.mp3  0015_correction.mp3  Andrew Oldham Orchestra - The Last Time (1965)                            The Verve – Bitter Sweet Symphony (1997)                                 pop             1990s     1      sample
+0016  0016_sample.mp3  0016_correction.mp3  Etta James - Something's Got a Hold on Me (1962)                          Flo Rida – Good Feeling (2011)                                           edm, pop        2010s     1      sample         Avicii – Levels (2011)
+0017  0017_sample.mp3  0017_correction.mp3  Lee Oskar - San Francisco Bay (1978)                                      Pitbull ft. Ke$ha – Timber (2013)                                        edm, pop        2010s     1      interpolation
+0018  0018_sample.mp3  0018_correction.mp3  Alice Deejay - Better Off Alone (1999)                                    David Guetta ft. Ne-YO & Akon – Play Hard (2011)                         edm, pop        2010s     1      sample
+0019  0019_sample.mp3  0019_correction.mp3  Steve Winwood - Valerie (1982)                                            Eric Prydz – Call On Me (2004)                                           edm, house      2000s     1      sample         Thomas Bangalter ft. DJ Falcon – Call On Me (inédit)
+0020  0020_sample.mp3  0020_correction.mp3  Nicolas Fasano VS Pat-Rich - 75 Brasil Street (2008)                      Pitbull – I Know You Want Me (Calle Ocho) (2009)                         edm             2000s     1      sample
+0021  0021_sample.mp3  0021_correction.mp3  David McCallum - The Edge (1967)                                          Dr Dre ft. Snoop Dogg – The Next Episode (2000)                          rap             2000s     1      sample
+0022  0022_sample.mp3  0022_correction.mp3  Monk Higgins - I Believe To My Soul (1968)                                Kendrick Lamar – Not Like Us (2024)                                      rap             2020s     1      sample
+0023  0023_sample.mp3  0023_correction.mp3  Carlton Williams - Prison Song (1978)                                     Future – Mask Off (2017)                                                 rap             2010s     1      sample
+0024  0024_sample.mp3  0024_correction.mp3  Labi Siffre - I Got The… (1975)                                           Eminem – My Name Is… (1999)                                              rap             1990s     1      sample
+0025  0025_sample.mp3  0025_correction.mp3  Rick James - Super Freak (1981)                                           MC Hammer – Can't Touch This (1990)                                      rap             1990s     1      sample         Nicki Minaj – Super Freaky Girl (2022)
+0026  0026_sample.mp3  —                    George Duke - I Love You More (1979)                                      Daft Punk – Digital Love (2001)                                          house           2000s     2      sample
+0027  0027_sample.mp3  —                    Breakwater - Release the Beast (1980)                                     Daft Punk – Robot Rock (2005)                                            house, edm      2000s     2      sample
+0028  0028_sample.mp3  —                    Carol Williams - Love Is You (1976)                                       Spiller ft. Sophie Ellis-Bextor – Groovejet (If This Ain't Love) (2000)  house           2000s     2      sample
+0029  0029_sample.mp3  —                    Robin S - Show Me Love (1992)                                             Beyoncé – Break My Soul (2022)                                           house, pop      2020s     2      interpolation
+0030  0030_sample.mp3  —                    Eiffel 65 - Blue (Da Ba Dee) (1998)                                       David Guetta & Bebe Rexha – I'm Good (Blue) (2022)                       edm, pop        2020s     1      sample
+0031  0031_sample.mp3  —                    ABBA - Gimme! Gimme! Gimme! (A Man After Midnight) (1979)                 Madonna – Hung Up (2005)                                                 pop             2000s     1      sample
+0032  0032_sample.mp3  —                    Kaoma - Lambada (1989)                                                    Jennifer Lopez ft. Pitbull – On the Floor (2011)                         pop             2010s     1      sample
+0033  0033_sample.mp3  —                    Dick Dale & His Del-Tones - Misirlou (1962)                               The Black Eyed Peas – Pump It (2005)                                     pop, rap        2000s     1      sample
+0034  0034_sample.mp3  —                    Bill Medley & Jennifer Warnes - (I've Had) The Time of My Life (1987)     The Black Eyed Peas – The Time (Dirty Bit) (2010)                        pop, edm        2010s     1      sample
+0035  0035_sample.mp3  —                    Dead or Alive - You Spin Me Round (Like a Record) (1984)                  Flo Rida ft. Kesha – Right Round (2009)                                  pop             2000s     1      sample
+0036  0036_sample.mp3  —                    Nightcrawlers - Push the Feeling On (MK Dub) (1994)                       Pitbull – Hotel Room Service (2009)                                      rap             2000s     2      sample
+0037  0037_sample.mp3  —                    Soft Cell - Tainted Love (1981)                                           Rihanna – SOS (2006)                                                     pop             2000s     1      sample
+0038  0038_sample.mp3  —                    Michael Jackson - Wanna Be Startin' Somethin' (1982)                      Rihanna – Don't Stop the Music (2007)                                    pop             2000s     1      sample
+0039  0039_sample.mp3  —                    Julie Andrews - My Favorite Things (1965)                                 Ariana Grande – 7 rings (2019)                                           pop, rnb        2010s     1      interpolation
+0040  0040_sample.mp3  —                    Imogen Heap - Hide and Seek (2005)                                        Jason Derulo – Whatcha Say (2009)                                        pop, rnb        2000s     2      sample
+0041  0041_sample.mp3  —                    Ben E. King - Stand by Me (1961)                                          Sean Kingston – Beautiful Girls (2007)                                   pop             2000s     1      sample
+0042  0042_sample.mp3  —                    Lew Stone & Al Bowlly - My Woman (1932)                                   Dua Lipa – Love Again (2020)                                             pop             2020s     3      sample         White Town – Your Woman (1997)
+0043  0043_sample.mp3  —                    Tom Tom Club - Genius of Love (1981)                                      Mariah Carey – Fantasy (1995)                                            pop, rnb        1990s     1      sample
+0044  0044_sample.mp3  —                    Dionne Warwick - Walk On By (1964)                                        Doja Cat – Paint the Town Red (2023)                                     rap, pop        2020s     1      sample
+0045  0045_sample.mp3  —                    Queen & David Bowie - Under Pressure (1981)                               Vanilla Ice – Ice Ice Baby (1990)                                        rap             1990s     1      sample
+0046  0046_sample.mp3  —                    Stevie Wonder - Pastime Paradise (1976)                                   Coolio ft. L.V. – Gangsta's Paradise (1995)                              rap             1990s     1      sample
+0047  0047_sample.mp3  —                    The Police - Every Breath You Take (1983)                                 Puff Daddy & Faith Evans ft. 112 – I'll Be Missing You (1997)            rap, rnb        1990s     1      sample
+
+47 questions

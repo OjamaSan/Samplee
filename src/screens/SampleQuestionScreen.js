@@ -25,6 +25,7 @@ import {
   useSamplePlayedToEnd,
   useSamplePlayer,
 } from '@/src/lib/samplePlayback';
+import { useT } from '@/src/i18n';
 import { theme } from '@/src/theme/theme';
 import { usePlayers } from '@/src/context/PlayersContext';
 import { AVATARS } from '@/src/data/avatars';
@@ -57,8 +58,9 @@ export function SampleQuestionScreen({
   questionCount,
   streaks = {},
   onNext,
-  nextLabel = 'Next question',
+  nextLabel,
 }) {
+  const t = useT();
   const { players, settings, mode } = usePlayers();
   const { isWide } = useLayout();
   // Limite de temps en solo seulement : en One device, les joueurs
@@ -237,7 +239,7 @@ export function SampleQuestionScreen({
                       <StreakFlame streak={streaks[player.id] ?? 0} />
                     </View>
                     {hasAnswer && (
-                      <Text style={styles.answeredText}>Answered</Text>
+                      <Text style={styles.answeredText}>{t('question.answered')}</Text>
                     )}
                   </View>
                 </View>
@@ -253,7 +255,7 @@ export function SampleQuestionScreen({
                     variant="solid"
                     tone={tone}
                     size="sm"
-                    title={hasAnswer ? 'Change' : 'Answer'}
+                    title={t(hasAnswer ? 'common.change' : 'common.answer')}
                     onPress={() => openPlayerInput(player.id)}
                     disabled={timeUp}
                   />
@@ -319,7 +321,7 @@ export function SampleQuestionScreen({
                 color: stageTheme.cardText,
               },
             ]}
-            placeholder="Artist name"
+            placeholder={t('common.artistName')}
             placeholderTextColor={stageTheme.palette[700]}
             value={draft.artist}
             onChangeText={(text) => updateField('artist', text)}
@@ -336,7 +338,7 @@ export function SampleQuestionScreen({
                 color: stageTheme.cardText,
               },
             ]}
-            placeholder="Song name"
+            placeholder={t('common.songName')}
             placeholderTextColor={stageTheme.palette[700]}
             value={draft.song}
             onChangeText={(text) => updateField('song', text)}
@@ -349,7 +351,7 @@ export function SampleQuestionScreen({
             variant="light"
             tone={tone}
             size="sm"
-            title="Cancel"
+            title={t('common.cancel')}
             style={styles.inputFooterButton}
             onPress={() => setActivePlayerId(null)}
           />
@@ -357,7 +359,7 @@ export function SampleQuestionScreen({
             variant="light"
             tone={tone}
             size="sm"
-            title="I don't know"
+            title={t('common.iDontKnow')}
             style={[styles.inputFooterButton, styles.inputFooterButtonWide]}
             onPress={() => handleSkipAnswer(player.id)}
           />
@@ -365,7 +367,7 @@ export function SampleQuestionScreen({
             variant="solid"
             tone={tone}
             size="sm"
-            title="Submit"
+            title={t('common.submit')}
             style={styles.inputFooterButton}
             onPress={() => handleSubmitAnswer(player.id)}
             disabled={!draft.artist.trim() && !draft.song.trim()}
@@ -394,13 +396,17 @@ export function SampleQuestionScreen({
             color={stageTheme.primaryText}
             label={
               questionCount
-                ? `${questionNumber}/${questionCount} · Original sample`
-                : 'Original sample'
+                ? t('question.position', {
+                    number: questionNumber,
+                    count: questionCount,
+                    label: t('question.originalTrack'),
+                  })
+                : t('question.originalTrack')
             }
           >
             <SamplePlayButton
               tone={tone}
-              label="Play sample"
+              label={t('question.playSample')}
               isPlaying={sample.isPlaying}
               progress={sampleProgress}
               onPlay={sample.play}
@@ -425,7 +431,7 @@ export function SampleQuestionScreen({
               variant="light"
               tone={tone}
               size="lg"
-              title={nextLabel}
+              title={nextLabel ?? t('common.nextQuestion')}
               onPress={handleNextQuestion}
               disabled={!allAnswered}
             />

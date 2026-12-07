@@ -6,6 +6,7 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { AVATARS } from '../data/avatars';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 function getAvatarSource(avatarId) {
@@ -22,11 +23,12 @@ export function OnlinePlayerRow({
   nameAccessory = null,
   below = null,
 }) {
+  const t = useT();
   const avatarSource = getAvatarSource(player.avatarId);
   const tags = [
-    player.isHost && (player.isGameMaster ? 'game master' : 'host'),
-    isMe && 'you',
-    !player.isConnected && 'offline',
+    player.isHost && t(player.isGameMaster ? 'playerTags.gameMaster' : 'playerTags.host'),
+    isMe && t('playerTags.you'),
+    !player.isConnected && t('playerTags.offline'),
   ].filter(Boolean);
   const sizeStyle = {
     width: avatarSize,

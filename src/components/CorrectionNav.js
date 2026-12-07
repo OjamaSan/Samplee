@@ -13,6 +13,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useT } from '../i18n';
 import { Button } from './Button';
 
 const ENABLE_DELAY_MS = 400;
@@ -49,9 +50,12 @@ export function CorrectionNav({
   onRevealNow,
   busy = false,
 }) {
+  const t = useT();
   const canGoNext = useDelayedTrue(revealed, ENABLE_DELAY_MS);
   const nextTitle =
-    !revealed && revealSeconds != null ? `Answer in ${revealSeconds}s` : nextLabel;
+    !revealed && revealSeconds != null
+      ? t('correction.answerIn', { seconds: revealSeconds })
+      : nextLabel;
 
   return (
     <View>
@@ -74,7 +78,7 @@ export function CorrectionNav({
           variant="solid"
           tone={tone}
           size="sm"
-          title="Show answer now"
+          title={t('correction.showAnswerNow')}
           onPress={onRevealNow}
           disabled={busy || revealed}
           style={styles.skipButton}

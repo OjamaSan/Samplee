@@ -4,7 +4,8 @@
 // dépasse sur la droite (appareil d'écoute de la décennie ou instrument
 // du genre, voir StageIllustration ; vinyle à défaut), persos posés
 // dessus comme des photos, et une étiquette claire en bas avec le nombre
-// de morceaux du stage.
+// de morceaux du stage. Cette pastille sert aussi de jauge : elle se
+// remplit avec les morceaux déjà découverts sur cet appareil.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
@@ -12,10 +13,13 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { AVATARS } from '../data/avatars';
 import { hasStageIllustration, StageIllustration } from './StageIllustration';
 import {
+  getStageTitle,
   getStageTrackCount,
   getThemedStageColors,
   MIN_STAGE_TRACKS,
 } from '../data/stages';
+import { useT } from '../i18n';
+import { getStageDiscovery, usePlayHistory } from '../lib/playHistory';
 import { theme } from '../theme/theme';
 
 export const STAGE_CARD_WIDTH = 300;
@@ -152,9 +156,14 @@ function getAvatarHead(avatarId) {
  *   stage a moins de morceaux, la carte indique la longueur réelle.
  */
 export function StageCard({ stage, stageLength }) {
+  const t = useT();
   const trackCount = getStageTrackCount(stage);
   const playable = trackCount >= MIN_STAGE_TRACKS;
   const shortened = playable && stageLength != null && trackCount < stageLength;
+  const history = usePlayHistory();
+  const { discovered } = getStageDiscovery(stage.id, history);
+  const started = playable && discovered > 0;
+  const completed = playable && trackCount > 0 && discovered >= trackCount;
 
   const palette = theme.colors[stage.colorFamily] ?? theme.colors.turquoise;
   // Stage « Mix » : pochette en bandes de toutes les couleurs, avec un
@@ -264,7 +273,7 @@ export function StageCard({ stage, stageLength }) {
               ]}
             >
               <Text style={[styles.titleText, { color: palette[900] }]} numberOfLines={1}>
-                {stage.title}
+                {getStageTitle(stage)}
               </Text>
             </View>
           </View>
@@ -274,22 +283,41 @@ export function StageCard({ stage, stageLength }) {
         <View style={[styles.label, { backgroundColor: palette[100] }]}>
           <View style={styles.chipsRow}>
             <View style={[styles.chip, { backgroundColor: palette[200] }]}>
+              {/* Jauge : part des morceaux découverts */}
+              {started && !completed && (
+                <View
+                  style={[
+                    styles.chipFill,
+                    { width: `${(discovered / trackCount) * 100}%`, backgroundColor: palette[300] },
+                  ]}
+                />
+              )}
               <Ionicons name="musical-notes" size={14} color={palette[900]} />
               <Text style={[styles.chipText, { color: palette[900] }]}>
-                {trackCount} {trackCount === 1 ? 'track' : 'tracks'}
+                {started && !completed
+                  ? t('stageCard.discovered', { discovered, total: trackCount })
+                  : t('stageCard.tracks', { count: trackCount })}
               </Text>
             </View>
+            {completed && (
+              <View style={[styles.chip, { backgroundColor: palette[700] }]}>
+                <Ionicons name="checkmark-circle" size={14} color={palette[100]} />
+                <Text style={[styles.chipText, { color: palette[100] }]}>
+                  {t('stageCard.completed')}
+                </Text>
+              </View>
+            )}
             {!playable && (
               <View style={[styles.chip, { backgroundColor: palette[900] }]}>
                 <Text style={[styles.chipText, { color: palette[100] }]}>
-                  Coming soon
+                  {t('common.comingSoon')}
                 </Text>
               </View>
             )}
           </View>
           {shortened && (
             <Text style={[styles.noteText, { color: palette[900] }]}>
-              Only {trackCount} questions in this stage
+              {t('stageCard.onlyQuestions', { count: trackCount })}
             </Text>
           )}
         </View>
@@ -492,6 +520,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 999,
+    overflow: 'hidden',
+  },
+  chipFill: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
   },
   chipText: {
     ...theme.typography.bodySmCondensed,

@@ -1,9 +1,12 @@
 // src/screens/online/OnlineQuestionView.js
 //
 // Une question en mode en ligne. Chaque joueur répond sur son appareil ;
-// seul l'hôte joue l'extrait (tout le monde est dans la même pièce) et
-// passe à la question suivante. S'il est maître du jeu, il n'a pas de
-// réponse à donner.
+// l'hôte pilote la partie. S'il est maître du jeu, il n'a pas de réponse
+// à donner. Selon le réglage audio (voir useOnlinePlayback) :
+//  - Same room : seul l'hôte joue l'extrait, et passe à la suite ;
+//  - Remote : l'extrait part tout seul sur chaque appareil en même temps
+//    (l'hôte peut le relancer pour tous).
+// Dans les deux cas, c'est l'hôte qui passe à la correction.
 // Avec une limite de temps, l'hôte lance le compte à rebours quand
 // l'extrait a été lu jusqu'au bout ; à zéro, les réponses sont figées.
 
@@ -19,6 +22,7 @@ import { AnswerStatusBadge } from '../../components/AnswerStatusBadge';
 import { Button } from '../../components/Button';
 import { isPerQuestionCorrection } from '../../config/gameConfig';
 import { OnlinePlayerRow } from '../../components/OnlinePlayerRow';
+import { PlaybackIndicator } from '../../components/PlaybackIndicator';
 import { QuestionPrompt } from '../../components/QuestionPrompt';
 import { SamplePlayButton } from '../../components/SamplePlayButton';
 import { StreakFlame } from '../../components/StreakFlame';
@@ -35,6 +39,7 @@ import {
   goToNextQuestion,
   goToPreviousQuestion,
   isAnswerFinal,
+  isAudioOnAllDevices,
   startEditingAnswer,
   startQuestionTimer,
   submitAnswer,
@@ -42,8 +47,8 @@ import {
 } from '../../online/roomApi';
 import { useOnlinePlayback } from '../../online/useOnlinePlayback';
 import { recordQuestionPlayed } from '../../lib/playHistory';
-import { useSamplePlayedToEnd, useSamplePlayer } from '../../lib/samplePlayback';
 import { getStageTheme } from '../../theme/stageTheme';
+import { useT } from '../../i18n';
 import { theme } from '../../theme/theme';
 
 /**
@@ -61,6 +66,7 @@ export function OnlineQuestionView({
   question,
   streaks = {},
 }) {
+  const t = useT();
   const stageTheme = getStageTheme(room.stageId);
   const tone = stageTheme.family;
   const { isWide } = useLayout();
@@ -82,15 +88,18 @@ export function OnlineQuestionView({
     (p) => p.isConnected && !isAnswerFinal(answers[p.id])
   ).length;
 
-  // ------- Extrait : joué chez l'hôte, progression affichée partout -------
-  const sample = useSamplePlayer(isHost ? question.audioSource : null);
+  // ------- Extrait : chez l'hôte ou sur chaque appareil -------
+  const audioOnAll = isAudioOnAllDevices(room);
   const playback = useOnlinePlayback({
     code,
     room,
     isHost,
     kind: 'sample',
     questionId: question.id,
-    player: sample,
+    source: question.audioSource,
+    audioOnAll,
+    // Same room : l'hôte lance l'extrait lui-même
+    autoStart: audioOnAll,
   });
 
   // ------- Limite de temps -------
@@ -101,7 +110,7 @@ export function OnlineQuestionView({
   const allAnswered = timeUp || missingCount === 0;
 
   // L'hôte lance le compte à rebours quand l'extrait a été lu jusqu'au bout
-  const firstPlaybackEnded = useSamplePlayedToEnd(sample);
+  const firstPlaybackEnded = playback.playedToEnd;
   const timerRequestedRef = useRef(room.timer?.questionId === question.id);
   useEffect(() => {
     if (!isHost || timeLimit == null || !firstPlaybackEnded) return;
@@ -135,7 +144,7 @@ export function OnlineQuestionView({
     } catch {
       // Le plus souvent : l'hôte est passé à la question suivante entre-temps
       setEditing(true);
-      setSendError('Your answer could not be sent. Please try again.');
+      setSendError(t('question.sendError'));
     } finally {
       setSending(false);
     }
@@ -184,7 +193,7 @@ export function OnlineQuestionView({
   const [advancing, setAdvancing] = useState(false);
   const handleNext = async () => {
     setAdvancing(true);
-    sample.stop();
+    playback.stopLocal();
     // Historique de l'hôte : cette question ne sera plus proposée en priorité
     recordQuestionPlayed(question, answers, players.map((p) => p.id));
     try {
@@ -196,7 +205,7 @@ export function OnlineQuestionView({
 
   const handlePrevious = async () => {
     setAdvancing(true);
-    sample.stop();
+    playback.stopLocal();
     try {
       await goToPreviousQuestion(code, room);
     } finally {
@@ -206,11 +215,14 @@ export function OnlineQuestionView({
 
   const isFirstQuestion = questionNumber <= 1;
   const perQuestion = isPerQuestionCorrection();
-  const nextLabel = perQuestion
-    ? 'See answer'
-    : isLastQuestion
-      ? 'Finish stage'
-      : 'Next question';
+
+  const nextLabel = t(
+    perQuestion
+      ? 'common.seeAnswer'
+      : isLastQuestion
+        ? 'question.finishStage'
+        : 'common.nextQuestion'
+  );
 
   const textInputStyle = [
     styles.textInput,
@@ -221,13 +233,13 @@ export function OnlineQuestionView({
   const lockedAnswer = (
     <View style={styles.sentTexts}>
       <Text style={[styles.sentTitle, { color: stageTheme.cardText }]}>
-        {myAnswer ? "Time's up! Answer locked" : "Time's up!"}
+        {t(myAnswer ? 'question.timeUpLocked' : 'question.timeUp')}
       </Text>
       <Text
         style={[styles.sentDetail, { color: stageTheme.cardText }]}
         numberOfLines={2}
       >
-        {myAnswer ? formatAnswer(myAnswer) : 'No answer'}
+        {myAnswer ? formatAnswer(myAnswer, t) : t('common.noAnswer')}
       </Text>
     </View>
   );
@@ -240,7 +252,7 @@ export function OnlineQuestionView({
         <>
           <TextInput
             style={textInputStyle}
-            placeholder="Artist name"
+            placeholder={t('common.artistName')}
             placeholderTextColor={stageTheme.palette[700]}
             value={draft.artist}
             onChangeText={(artist) => setDraft((d) => ({ ...d, artist }))}
@@ -248,7 +260,7 @@ export function OnlineQuestionView({
           />
           <TextInput
             style={textInputStyle}
-            placeholder="Song name"
+            placeholder={t('common.songName')}
             placeholderTextColor={stageTheme.palette[700]}
             value={draft.song}
             onChangeText={(song) => setDraft((d) => ({ ...d, song }))}
@@ -261,7 +273,7 @@ export function OnlineQuestionView({
                 variant="light"
                 tone={tone}
                 size="sm"
-                title="Cancel"
+                title={t('common.cancel')}
                 style={styles.inputFooterButton}
                 onPress={handleCancelEdit}
                 disabled={sending}
@@ -271,7 +283,7 @@ export function OnlineQuestionView({
               variant="light"
               tone={tone}
               size="sm"
-              title="I don't know"
+              title={t('common.iDontKnow')}
               style={[styles.inputFooterButton, styles.inputFooterButtonWide]}
               onPress={handleDontKnow}
               disabled={sending}
@@ -280,7 +292,7 @@ export function OnlineQuestionView({
               variant="solid"
               tone={tone}
               size="sm"
-              title="Submit"
+              title={t('common.submit')}
               style={styles.inputFooterButton}
               onPress={handleSubmit}
               disabled={sending || (!draft.artist.trim() && !draft.song.trim())}
@@ -296,13 +308,13 @@ export function OnlineQuestionView({
         <View style={styles.sentRow}>
           <View style={styles.sentTexts}>
             <Text style={[styles.sentTitle, { color: stageTheme.cardText }]}>
-              ✓ Answer sent
+              {t('question.answerSent')}
             </Text>
             <Text
               style={[styles.sentDetail, { color: stageTheme.cardText }]}
               numberOfLines={2}
             >
-              {formatAnswer(myAnswer)}
+              {formatAnswer(myAnswer, t)}
             </Text>
           </View>
           <View style={styles.changeButton}>
@@ -310,7 +322,7 @@ export function OnlineQuestionView({
               variant="solid"
               tone={tone}
               size="sm"
-              title="Change"
+              title={t('common.change')}
               onPress={handleChange}
             />
           </View>
@@ -323,7 +335,7 @@ export function OnlineQuestionView({
   const answeredCard = (
     <View style={[styles.card, { backgroundColor: stageTheme.cardBackground }]}>
       <Text style={[styles.cardTitle, { color: stageTheme.cardText }]}>
-        Answers {answeredCount}/{players.length}
+        {t('question.answersCount', { count: answeredCount, total: players.length })}
       </Text>
       <View style={styles.grid}>
         {players.map((player) => (
@@ -384,15 +396,13 @@ export function OnlineQuestionView({
       {!allAnswered && !timeUp && (
         <View style={styles.waitingRow}>
           <Text style={[styles.waitingText, { color: stageTheme.primaryText }]}>
-            {missingCount === 1
-              ? '1 player has not answered yet.'
-              : `${missingCount} players have not answered yet.`}
+            {t('question.missing', { count: missingCount })}
           </Text>
           <Button
             variant="solid"
             tone={tone}
             size="sm"
-            title="Continue anyway"
+            title={t('question.continueAnyway')}
             onPress={handleNext}
             disabled={advancing}
             style={styles.skipButton}
@@ -402,13 +412,15 @@ export function OnlineQuestionView({
     </>
   ) : (
     <Text style={[styles.hintText, { color: stageTheme.primaryText }]}>
-      {timeUp
-        ? "Time's up! Waiting for the host…"
-        : allAnswered
-          ? 'Everyone has answered! Waiting for the host…'
-          : timeLimit != null
-            ? 'You can change your answer until the time is up.'
-            : 'You can change your answer until the host moves on.'}
+      {t(
+        timeUp
+          ? 'question.hintTimeUp'
+          : allAnswered
+            ? 'question.hintAllAnswered'
+            : timeLimit != null
+              ? 'question.hintUntilTimeUp'
+              : 'question.hintUntilHost'
+      )}
     </Text>
   );
 
@@ -427,16 +439,36 @@ export function OnlineQuestionView({
             title={question.title}
             coverSource={question.coverSource}
             color={stageTheme.primaryText}
-            label={`${questionNumber}/${questions.length} · Original sample`}
+            label={t('question.position', {
+              number: questionNumber,
+              count: questions.length,
+              label: t('question.originalTrack'),
+            })}
           >
             <SamplePlayButton
               tone={tone}
-              label={isHost ? 'Play sample' : 'Waiting host'}
+              label={t(
+                !isHost
+                  ? 'common.waitingHost'
+                  : !audioOnAll
+                    ? 'question.playSample'
+                    : playback.hasPlayed
+                      ? 'playback.replayForAll'
+                      : 'playback.startNow'
+              )}
               isPlaying={playback.isPlaying}
               progress={playback.progress}
-              onPlay={isHost ? sample.play : undefined}
-              onStop={isHost ? sample.stop : undefined}
+              onPlay={playback.play}
+              onStop={playback.stop}
             />
+            {audioOnAll && (
+              <PlaybackIndicator
+                playback={playback}
+                kind="sample"
+                color={stageTheme.primaryText}
+                tone={tone}
+              />
+            )}
           </TrackHeader>
         }
         right={
@@ -460,8 +492,8 @@ export function OnlineQuestionView({
 
 export default OnlineQuestionView;
 
-function formatAnswer(answer) {
-  if (!answer || (!answer.artist && !answer.song)) return "I don't know";
+function formatAnswer(answer, t) {
+  if (!answer || (!answer.artist && !answer.song)) return t('common.iDontKnow');
   return [answer.artist, answer.song].filter(Boolean).join(' – ');
 }
 

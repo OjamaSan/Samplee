@@ -17,10 +17,12 @@ import Animated, {
 import { theme } from '../theme/theme';
 import {
   DIFFICULTIES,
-  DIFFICULTY_PROFILES,
+  DIFFICULTY_WHEN_PICKER_HIDDEN,
+  SHOW_DIFFICULTY_PICKER,
   normalizeDifficulty,
 } from '../config/gameConfig';
 import { Button } from '../components/Button';
+import { useT } from '../i18n';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { getStagesOfType, isStagePlayable, STAGE_TYPES } from '../data/stages';
 import { useLayout } from '../lib/useLayout';
@@ -69,26 +71,30 @@ export function StageSelectScreen({
   stageLength,
   initialDifficulty,
 } = {}) {
+  const t = useT();
   const [type, setType] = useState(STAGE_TYPES[0].id);
+  // Sélecteur masqué (voir SHOW_DIFFICULTY_PICKER) : difficulté imposée
   const [difficulty, setDifficulty] = useState(() =>
-    normalizeDifficulty(initialDifficulty)
+    normalizeDifficulty(
+      SHOW_DIFFICULTY_PICKER ? initialDifficulty : DIFFICULTY_WHEN_PICKER_HIDDEN
+    )
   );
   const stages = getStagesOfType(type);
 
   const tabs = (
     <View style={styles.tabsRow} accessibilityRole="tablist">
-      {STAGE_TYPES.map((t) => {
-        const selected = t.id === type;
+      {STAGE_TYPES.map((stageType) => {
+        const selected = stageType.id === type;
         return (
           <Pressable
-            key={t.id}
-            onPress={() => setType(t.id)}
+            key={stageType.id}
+            onPress={() => setType(stageType.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             style={[styles.tab, selected && styles.tabSelected]}
           >
             <Text style={[styles.tabText, selected && styles.tabTextSelected]}>
-              {t.title}
+              {t(`stageSelect.tabs.${stageType.id}`)}
             </Text>
           </Pressable>
         );
@@ -103,7 +109,9 @@ export function StageSelectScreen({
       stages={stages}
       tabs={tabs}
       difficultyPicker={
-        <DifficultyPicker value={difficulty} onChange={setDifficulty} />
+        SHOW_DIFFICULTY_PICKER ? (
+          <DifficultyPicker value={difficulty} onChange={setDifficulty} />
+        ) : null
       }
       onBack={onBack}
       onPlay={(stage) => onPlay?.(stage, difficulty)}
@@ -114,13 +122,14 @@ export function StageSelectScreen({
 
 // Difficulté du stage à lancer : pondère le tirage de ses questions
 function DifficultyPicker({ value, onChange }) {
+  const t = useT();
   return (
     <View style={styles.difficultyRow}>
-      <Text style={styles.difficultyLabel}>Difficulty</Text>
+      <Text style={styles.difficultyLabel}>{t('stageSelect.difficulty')}</Text>
       <View
         style={styles.difficultyOptions}
         accessibilityRole="radiogroup"
-        accessibilityLabel="Difficulty"
+        accessibilityLabel={t('stageSelect.difficulty')}
       >
         {DIFFICULTIES.map((id) => {
           const selected = id === value;
@@ -138,7 +147,7 @@ function DifficultyPicker({ value, onChange }) {
                   selected && styles.difficultyTextSelected,
                 ]}
               >
-                {DIFFICULTY_PROFILES[id].title}
+                {t(`difficulty.${id}`)}
               </Text>
             </Pressable>
           );
@@ -156,6 +165,7 @@ function StagePicker({
   onPlay,
   stageLength,
 }) {
+  const t = useT();
   const count = stages.length;
   const [currentIndex, setCurrentIndex] = useState(0);
   const { isWide } = useLayout();
@@ -231,10 +241,10 @@ function StagePicker({
     return (
       <ScreenContainer style={styles.container}>
         <Text style={[theme.typography.headingLg, styles.title]}>
-          Select stage
+          {t('stageSelect.title')}
         </Text>
         <Text style={styles.emptyText}>
-          No stages configured yet.
+          {t('stageSelect.empty')}
         </Text>
       </ScreenContainer>
     );
@@ -256,7 +266,7 @@ function StagePicker({
         variant="light"
         tone="rouge"
         size="sm"
-        title="Back"
+        title={t('common.back')}
         onPress={onBack}
       />
     </View>
@@ -269,7 +279,7 @@ function StagePicker({
         <View style={[styles.controlsColumn, styles.headerRowWide]}>
           <View style={styles.headerSide}>{backButton}</View>
           <Text style={[theme.typography.headingLg, styles.title, styles.titleWide]}>
-            Select stage
+            {t('stageSelect.title')}
           </Text>
           <View style={styles.headerSide} />
         </View>
@@ -277,7 +287,7 @@ function StagePicker({
         <View style={styles.controlsColumn}>
           <View style={styles.headerRow}>{backButton}</View>
           <Text style={[theme.typography.headingLg, styles.title]}>
-            Select stage
+            {t('stageSelect.title')}
           </Text>
         </View>
       )}
@@ -307,9 +317,11 @@ function StagePicker({
       </View>
 
       {/* Difficulté du stage, puis boutons : ←  Play  → */}
-      <View style={[styles.controlsColumn, styles.difficultyWrapper]}>
-        {difficultyPicker}
-      </View>
+      {difficultyPicker && (
+        <View style={[styles.controlsColumn, styles.difficultyWrapper]}>
+          {difficultyPicker}
+        </View>
+      )}
       <View style={[styles.controlsColumn, styles.controlsRow]}>
         <View style={styles.arrowButtonWrapper}>
           <Button
@@ -326,7 +338,7 @@ function StagePicker({
             variant="solid"
             tone="green"
             size="lg"
-            title="Play"
+            title={t('common.play')}
             minWidth={0}
             onPress={handlePlay}
             disabled={!isPlayable}

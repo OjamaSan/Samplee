@@ -7,6 +7,7 @@ import SampleQuestionScreen from '@/src/screens/SampleQuestionScreen';
 import { getRound, saveQuestionResults } from '@/src/data/roundResultsStore';
 import { isPerQuestionCorrection } from '@/src/config/gameConfig';
 import { usePlayers } from '@/src/context/PlayersContext';
+import { useT } from '@/src/i18n';
 import { recordQuestionPlayed } from '@/src/lib/playHistory';
 import { getRoundQuestions } from '@/src/lib/rounds';
 import { getLocalStreaks } from '@/src/lib/streaks';
@@ -14,6 +15,7 @@ import { getLocalStreaks } from '@/src/lib/streaks';
 export default function RoundRoute() {
   const router = useRouter();
   const { players } = usePlayers() as any;
+  const t = useT();
   const params = useLocalSearchParams<{
     roundId?: string;
     questionIndex?: string;
@@ -26,12 +28,12 @@ export default function RoundRoute() {
   // Manche inconnue : typiquement après un rechargement de la page
   // (la partie locale n'est gardée qu'en mémoire).
   if (!round || !questions.length) {
-    return <Text>This game is no longer available.</Text>;
+    return <Text>{t('common.gameUnavailable')}</Text>;
   }
 
   const index = Number(params.questionIndex ?? '0');
   if (Number.isNaN(index) || index < 0 || index >= questions.length) {
-    return <Text>Unknown question: {params.questionIndex}</Text>;
+    return <Text>{t('common.unknownQuestion', { index: params.questionIndex })}</Text>;
   }
 
   const question = questions[index];
@@ -82,7 +84,7 @@ export default function RoundRoute() {
       questionNumber={index + 1}
       questionCount={questions.length}
       streaks={streaks}
-      nextLabel={perQuestion ? 'See answer' : 'Next question'}
+      nextLabel={t(perQuestion ? 'common.seeAnswer' : 'common.nextQuestion')}
       onNext={handleNext}
     />
   );

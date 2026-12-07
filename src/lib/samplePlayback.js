@@ -23,6 +23,39 @@ export function useSamplePlayer(source) {
     return true;
   }, [audio, status.isLoaded]);
 
+  // Lecture à partir d'une position (secondes) : rattrapage d'une lecture
+  // synchronisée déjà commencée (son sur chaque appareil)
+  const playFrom = useCallback(
+    (seconds) => {
+      if (!status.isLoaded) return false;
+      audio.seekTo(Math.max(0, seconds));
+      audio.play();
+      return true;
+    },
+    [audio, status.isLoaded]
+  );
+
+  // Position exacte (secondes), lue directement sur le lecteur : le statut,
+  // lui, n'est rafraîchi que par intervalles
+  const getCurrentTime = useCallback(() => {
+    try {
+      return audio.currentTime;
+    } catch {
+      return 0;
+    }
+  }, [audio]);
+
+  const seekTo = useCallback(
+    (seconds) => {
+      try {
+        audio.seekTo(Math.max(0, seconds));
+      } catch {
+        // lecteur déjà libéré
+      }
+    },
+    [audio]
+  );
+
   const stop = useCallback(() => {
     try {
       audio.pause();
@@ -41,6 +74,9 @@ export function useSamplePlayer(source) {
     isPlaying: !!status.playing,
     duration,
     play,
+    playFrom,
+    seekTo,
+    getCurrentTime,
     stop,
   };
 }

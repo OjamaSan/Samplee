@@ -12,6 +12,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { USE_NATIVE_DRIVER } from '../lib/motion';
+import { useT } from '../i18n';
 import { theme } from '../theme/theme';
 
 const { green, gray } = theme.colors;
@@ -33,6 +34,7 @@ function getColors(score, palette) {
  *    joueurs les uns après les autres
  */
 export function PointsBadge({ score, palette, delay = 0, style }) {
+  const t = useT();
   const pop = useRef(new Animated.Value(score == null ? 1 : 0)).current;
   const hidden = score == null;
 
@@ -69,7 +71,9 @@ export function PointsBadge({ score, palette, delay = 0, style }) {
         },
         style,
       ]}
-      accessibilityLabel={hidden ? 'Points hidden' : `${score} points`}
+      accessibilityLabel={
+        hidden ? t('correction.pointsHidden') : t('correction.points', { count: score })
+      }
     >
       <Text style={[styles.text, { color: colors.text }]}>
         {hidden ? '?' : `+${score}`}
@@ -83,10 +87,11 @@ export function PointsBadge({ score, palette, delay = 0, style }) {
  *  - result : { artistOk, songOk }
  */
 export function AnswerChecks({ result, color, style }) {
+  const t = useT();
   return (
     <View style={[styles.checks, style]}>
-      <Check ok={result.artistOk} label="Artist" color={color} />
-      <Check ok={result.songOk} label="Song" color={color} />
+      <Check ok={result.artistOk} label={t('correction.artist')} color={color} />
+      <Check ok={result.songOk} label={t('correction.song')} color={color} />
     </View>
   );
 }

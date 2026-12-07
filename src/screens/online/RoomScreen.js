@@ -3,8 +3,10 @@
 // Écran unique d'une partie en ligne (/room/CODE). Il suit l'état de la
 // partie dans Firebase et affiche la vue correspondant à l'étape en cours :
 // tous les appareils changent d'écran en même temps quand l'hôte avance.
+// Si l'hôte perd la connexion en cours de partie, elle se met en pause
+// pour tout le monde ; il la reprend en se reconnectant.
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -31,20 +33,26 @@ import {
   getPlayerList,
   getRoomRoundQuestions,
   getRoomSettings,
+  isRoomPaused,
   joinRoom,
   leaveRoom,
   MAX_PLAYERS,
   playAgain,
+  resumeGame,
   sanitizeName,
   setPhase,
   startCorrection,
   startStage,
   updateSettings,
+  useHostHeartbeat,
+  usePauseWhenHostAbsent,
   usePresence,
   useRoom,
+  useServerTimeOffset,
 } from '../../online/roomApi';
 import { isPerQuestionCorrection, MAX_POINTS_PER_QUESTION } from '../../config/gameConfig';
 import { getRoomStreaks } from '../../lib/streaks';
+import { useT } from '../../i18n';
 import { theme } from '../../theme/theme';
 import GameEndScreen from '../GameEndScreen';
 import { GameSettingsScreen } from '../GameSettingsScreen';
@@ -56,12 +64,30 @@ import { LobbyView } from './LobbyView';
 import { OnlineQuestionView } from './OnlineQuestionView';
 
 export function RoomScreen({ code, onExit }) {
+  const t = useT();
   const { uid, room, loading, error } = useRoom(code);
 
   const isMember = !!(uid && room?.players?.[uid]);
   const isHost = !!(uid && room?.hostUid === uid);
   usePresence(code, uid, isMember);
   useKeepScreenOn(isMember);
+
+  // ------- Pause si l'hôte s'absente -------
+  const connected = useHostHeartbeat(code, isHost && isMember);
+  const offset = useServerTimeOffset();
+  usePauseWhenHostAbsent(
+    code,
+    room,
+    offset,
+    isMember && !isHost && IN_GAME_PHASES.includes(room?.phase)
+  );
+  const pausedAt = room?.pausedAt;
+  useEffect(() => {
+    // L'hôte de retour reprend la partie
+    if (!isHost || connected !== true || typeof pausedAt !== 'number') return;
+    resumeGame(code, room, offset).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, connected, pausedAt, code]);
 
   const players = useMemo(() => getPlayerList(room), [room]);
   // Ceux qui répondent et sont classés (sans l'hôte s'il est maître du jeu)
@@ -88,7 +114,7 @@ export function RoomScreen({ code, onExit }) {
   if (error) {
     return (
       <MessageView
-        title="Connection problem"
+        title={t('room.connectionProblem')}
         text={error.message}
         onExit={onExit}
       />
@@ -98,8 +124,8 @@ export function RoomScreen({ code, onExit }) {
   if (!room) {
     return (
       <MessageView
-        title="Game not found"
-        text={`There is no game with code ${code}. It may have ended.`}
+        title={t('room.notFoundTitle')}
+        text={t('room.notFoundText', { code })}
         onExit={onExit}
       />
     );
@@ -110,8 +136,8 @@ export function RoomScreen({ code, onExit }) {
     if (room.phase !== 'lobby') {
       return (
         <MessageView
-          title="Game already started"
-          text="You can't join a game in progress. Ask the host to start a new one."
+          title={t('room.startedTitle')}
+          text={t('room.startedText')}
           onExit={onExit}
         />
       );
@@ -119,8 +145,8 @@ export function RoomScreen({ code, onExit }) {
     if (competitors.length >= MAX_PLAYERS) {
       return (
         <MessageView
-          title="Game full"
-          text={`This game already has ${MAX_PLAYERS} players.`}
+          title={t('room.fullTitle')}
+          text={t('room.fullText', { max: MAX_PLAYERS })}
           onExit={onExit}
         />
       );
@@ -153,7 +179,7 @@ export function RoomScreen({ code, onExit }) {
       await updateSettings(code, next);
       setEditingSettings(false);
     } catch {
-      setSettingsError('Could not save the settings, please try again.');
+      setSettingsError(t('room.saveSettingsError'));
     } finally {
       setSavingSettings(false);
     }
@@ -166,8 +192,9 @@ export function RoomScreen({ code, onExit }) {
         return (
           <GameSettingsScreen
             settings={settings}
-            showHostRole
-            confirmLabel="Save settings"
+            // Remote : pas de maître du jeu
+            showHostRole={settings.audio !== 'everyone'}
+            confirmLabel={t('room.saveSettings')}
             onConfirm={handleSaveSettings}
             onBack={() => {
               setSettingsError('');
@@ -207,7 +234,7 @@ export function RoomScreen({ code, onExit }) {
       }
       return (
         <WaitingView
-          title="The host is choosing a stage…"
+          title={t('room.choosingStage')}
           players={players}
           uid={uid}
         />
@@ -216,7 +243,7 @@ export function RoomScreen({ code, onExit }) {
     case 'question': {
       const question = getCurrentQuestion(room);
       if (!question) {
-        return <MessageView title="Unknown question" onExit={onExit} />;
+        return <MessageView title={t('room.unknownQuestion')} onExit={onExit} />;
       }
       return (
         <OnlineQuestionView
@@ -250,7 +277,7 @@ export function RoomScreen({ code, onExit }) {
     case 'correction': {
       const question = getCorrectionQuestion(room);
       if (!question) {
-        return <MessageView title="Unknown question" onExit={onExit} />;
+        return <MessageView title={t('room.unknownQuestion')} onExit={onExit} />;
       }
       return (
         <OnlineCorrectionView
@@ -279,6 +306,12 @@ export function RoomScreen({ code, onExit }) {
           scores={computeScores(room, competitors, room.roundId)}
           maxScore={getRoomRoundQuestions(room).length * MAX_POINTS_PER_QUESTION}
           onNextStage={isHost ? () => setPhase(code, 'stageSelect') : undefined}
+          stageLength={settings.stageLength}
+          onReplay={
+            isHost
+              ? () => startStage(code, room, room.stageId, getLastRoundDifficulty(room))
+              : undefined
+          }
           onEndGame={isHost ? () => setPhase(code, 'gameEnd') : undefined}
         />
       );
@@ -302,8 +335,8 @@ export function RoomScreen({ code, onExit }) {
     case 'closed':
       return (
         <MessageView
-          title="Game over"
-          text="The host has ended the game."
+          title={t('room.gameOverTitle')}
+          text={t('room.gameOverText')}
           onExit={handleLeave}
         />
       );
@@ -311,8 +344,8 @@ export function RoomScreen({ code, onExit }) {
     default:
       return (
         <MessageView
-          title="Something went wrong"
-          text="This game is in an unknown state."
+          title={t('room.unknownStateTitle')}
+          text={t('room.unknownStateText')}
           onExit={onExit}
         />
       );
@@ -325,9 +358,30 @@ export function RoomScreen({ code, onExit }) {
     IN_GAME_PHASES.includes(room.phase) &&
     !(isHost && room.phase === 'stageSelect');
 
+  // Pause : chez les joueurs, l'hôte est parti ; chez l'hôte, c'est sa
+  // propre connexion qui est tombée (il ne voit pas encore pausedAt)
+  const inGame = IN_GAME_PHASES.includes(room.phase);
+  const pauseMessage = !inGame
+    ? null
+    : isHost
+      ? connected === false && { title: t('room.reconnectingTitle'), text: t('room.reconnectingText') }
+      : isRoomPaused(room) && { title: t('room.pausedTitle'), text: t('room.pausedText') };
+
   return (
     <View style={styles.roomRoot}>
       {renderPhase()}
+
+      {!!pauseMessage && (
+        <View style={styles.pauseOverlay} accessibilityLiveRegion="polite">
+          <View style={styles.pauseCard}>
+            <Text style={[theme.typography.headingSm, styles.pauseTitle]}>
+              {pauseMessage.title}
+            </Text>
+            <Text style={styles.pauseText}>{pauseMessage.text}</Text>
+            <ActivityIndicator color={theme.colors.rouge[700]} />
+          </View>
+        </View>
+      )}
 
       {canQuit && (
         <View style={styles.quitOverlay} pointerEvents="box-none">
@@ -345,13 +399,9 @@ export function RoomScreen({ code, onExit }) {
 
       <ConfirmDialog
         visible={confirmQuit}
-        title="Leave the game?"
-        message={
-          isHost
-            ? 'You are the host: the game will end for all players.'
-            : 'Your score stays in the ranking. You can come back with the game link.'
-        }
-        confirmLabel={isHost ? 'End game' : 'Leave'}
+        title={t('room.leaveTitle')}
+        message={t(isHost ? 'room.leaveHost' : 'room.leavePlayer')}
+        confirmLabel={t(isHost ? 'room.endGame' : 'common.leave')}
         // Rester dans la partie est l'action mise en avant
         primary="cancel"
         onConfirm={handleQuitGame}
@@ -375,6 +425,7 @@ export default RoomScreen;
 // ---------- Rejoindre via un lien ----------
 
 function JoinView({ code, players, onExit }) {
+  const t = useT();
   const [profile, setProfile] = useState(() => loadProfile());
   const [busy, setBusy] = useState(false);
   const [joinError, setJoinError] = useState('');
@@ -400,7 +451,7 @@ function JoinView({ code, players, onExit }) {
       // Pas de navigation : l'écran se met à jour tout seul dès que
       // Firebase confirme l'inscription.
     } catch (err) {
-      setJoinError(err?.message || 'Could not join the game.');
+      setJoinError(err?.message || t('room.joinError'));
     } finally {
       setBusy(false);
     }
@@ -420,14 +471,14 @@ function JoinView({ code, players, onExit }) {
               variant="light"
               tone="rouge"
               size="sm"
-              title="Back"
+              title={t('common.back')}
               onPress={onExit}
             />
           </View>
         </View>
 
         <Text style={[theme.typography.headingLg, styles.title]}>
-          Join game {code}
+          {t('room.joinTitle', { code })}
         </Text>
 
         <ProfileForm
@@ -437,7 +488,7 @@ function JoinView({ code, players, onExit }) {
 
         <View style={styles.footer}>
           <Button
-            title="Join"
+            title={t('common.join')}
             variant="solid"
             tone="green"
             size="lg"
@@ -448,7 +499,7 @@ function JoinView({ code, players, onExit }) {
 
         {nameTaken && !joinError && (
           <Text style={styles.errorText}>
-            This name is already taken in this game. Please choose another one.
+            {t('room.nameTaken')}
           </Text>
         )}
         {!!joinError && <Text style={styles.errorText}>{joinError}</Text>}
@@ -486,6 +537,7 @@ function WaitingView({ title, players, uid }) {
 // ---------- Message plein écran ----------
 
 function MessageView({ title, text, onExit, children }) {
+  const t = useT();
   return (
     <ScreenContainer style={[styles.container, styles.centered]}>
       <View style={styles.messageContent}>
@@ -499,7 +551,7 @@ function MessageView({ title, text, onExit, children }) {
         {onExit && (
           <View style={styles.messageButton}>
             <Button
-              title="Back to menu"
+              title={t('common.backToMenu')}
               variant="light"
               tone="rouge"
               size="sm"
@@ -529,6 +581,32 @@ const styles = StyleSheet.create({
   },
   quitButton: {
     width: 44,
+  },
+  pauseOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  pauseCard: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: theme.colors.rouge[100],
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+    boxShadow: '0px 8px 24px rgba(0, 0, 0, 0.25)',
+  },
+  pauseTitle: {
+    color: theme.colors.rouge[700],
+    textAlign: 'center',
+  },
+  pauseText: {
+    ...theme.typography.bodyMd,
+    color: theme.colors.rouge[900],
+    textAlign: 'center',
   },
   quitIcon: {
     ...theme.typography.headingSm,

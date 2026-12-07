@@ -5,7 +5,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { ScreenContainer } from '@/src/components/ScreenContainer';
 import { Button } from '@/src/components/Button';
 import { theme } from '@/src/theme/theme';
-import { getStageById } from '@/src/data/stages';
+import { getStageById, getStageTitle } from '@/src/data/stages';
+import { useT } from '@/src/i18n';
 import { getStageTheme } from '@/src/theme/stageTheme';
 
 /**
@@ -15,8 +16,11 @@ import { getStageTheme } from '@/src/theme/stageTheme';
  *    on affiche un message d'attente au lieu du bouton.
  */
 export function StageEndScreen({ stageId, onSeeAnswers }) {
+  const t = useT();
   const stage = getStageById(stageId);
-  const stageLabel = stage ? stage.title : 'this stage';
+  const stageLabel = stage ? getStageTitle(stage) : stageId;
+  // Une ligne de texte par ligne de la traduction
+  const completedLines = t('stageEnd.completed', { stage: stageLabel }).split('\n');
 
   const stageTheme = getStageTheme(stageId);
   const tone = stageTheme.family;
@@ -29,42 +33,18 @@ export function StageEndScreen({ stageId, onSeeAnswers }) {
       ]}
     >
       <View style={styles.content}>
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.text,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          You have
-        </Text>
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.text,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          completed the
-        </Text>
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.text,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          {stageLabel}
-        </Text>
-        <Text
-          style={[
-            theme.typography.headingSm,
-            styles.text,
-            { color: stageTheme.primaryText },
-          ]}
-        >
-          stage !
-        </Text>
+        {completedLines.map((line, index) => (
+          <Text
+            key={index}
+            style={[
+              theme.typography.headingSm,
+              styles.text,
+              { color: stageTheme.primaryText },
+            ]}
+          >
+            {line}
+          </Text>
+        ))}
 
         <View style={styles.spacer} />
 
@@ -76,7 +56,7 @@ export function StageEndScreen({ stageId, onSeeAnswers }) {
               { color: stageTheme.primaryText },
             ]}
           >
-            {'Click the button\nbelow to start\ncorrection.'}
+            {t('stageEnd.startHint')}
           </Text>
         ) : (
           <Text
@@ -86,7 +66,7 @@ export function StageEndScreen({ stageId, onSeeAnswers }) {
               { color: stageTheme.primaryText },
             ]}
           >
-            {'The host will start\nthe correction.'}
+            {t('stageEnd.hostHint')}
           </Text>
         )}
       </View>
@@ -97,7 +77,7 @@ export function StageEndScreen({ stageId, onSeeAnswers }) {
             variant="light"
             tone={tone}
             size="lg"
-            title="See answers"
+            title={t('stageEnd.seeAnswers')}
             onPress={onSeeAnswers}
           />
         </View>

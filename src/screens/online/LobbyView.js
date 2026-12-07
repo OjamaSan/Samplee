@@ -17,6 +17,7 @@ import { ScreenContainer } from '../../components/ScreenContainer';
 import { useLayout } from '../../lib/useLayout';
 import { kickPlayer, MAX_PLAYERS, MIN_PLAYERS } from '../../online/roomApi';
 import { copyRoomLink, getRoomLink, shareRoom } from '../../online/share';
+import { useT } from '../../i18n';
 import { theme } from '../../theme/theme';
 
 /**
@@ -35,6 +36,7 @@ export function LobbyView({
   onStart,
   onLeave,
 }) {
+  const t = useT();
   const { isWide } = useLayout();
   const [shareFeedback, setShareFeedback] = useState('');
 
@@ -44,14 +46,14 @@ export function LobbyView({
 
   const handleShare = async () => {
     const result = await shareRoom(code);
-    if (result === 'copied') setShareFeedback('Link copied!');
-    else if (result === 'failed') setShareFeedback('Could not share the link.');
+    if (result === 'copied') setShareFeedback(t('lobby.linkCopied'));
+    else if (result === 'failed') setShareFeedback(t('lobby.shareFailed'));
     else setShareFeedback('');
   };
 
   const handleCopy = async () => {
     const ok = await copyRoomLink(code);
-    setShareFeedback(ok ? 'Link copied!' : 'Could not copy the link.');
+    setShareFeedback(t(ok ? 'lobby.linkCopied' : 'lobby.copyFailed'));
   };
 
   // ------- Partage : code, QR, lien -------
@@ -61,7 +63,7 @@ export function LobbyView({
         variant="light"
         tone="rouge"
         size="sm"
-        title="Share"
+        title={t('lobby.share')}
         onPress={handleShare}
         style={isWide ? styles.shareButtonWide : null}
       />
@@ -69,7 +71,7 @@ export function LobbyView({
         variant="light"
         tone="rouge"
         size="sm"
-        title="Copy link"
+        title={t('lobby.copyLink')}
         onPress={handleCopy}
         style={isWide ? styles.shareButtonWide : null}
       />
@@ -79,13 +81,13 @@ export function LobbyView({
   const qr = (size) => (
     <View style={styles.qrWrapper}>
       <QRCodeView value={link} size={size} color={theme.colors.rouge[900]} />
-      <Text style={styles.qrHint}>Scan to join</Text>
+      <Text style={styles.qrHint}>{t('lobby.scanToJoin')}</Text>
     </View>
   );
 
   const shareBlock = isWide ? (
     <View style={styles.shareWide}>
-      <Text style={[theme.typography.headingSm, styles.codeLabel]}>Game code</Text>
+      <Text style={[theme.typography.headingSm, styles.codeLabel]}>{t('lobby.gameCode')}</Text>
       <Text style={[styles.code, styles.codeWide]}>{code}</Text>
       {qr(220)}
       <Text style={styles.linkText}>{link}</Text>
@@ -97,7 +99,9 @@ export function LobbyView({
       <View style={styles.shareRow}>
         {qr(120)}
         <View style={styles.shareSide}>
-          <Text style={[theme.typography.headingSm, styles.codeLabel]}>Game code</Text>
+          <Text style={[theme.typography.headingSm, styles.codeLabel]}>
+            {t('lobby.gameCode')}
+          </Text>
           <Text style={styles.code} adjustsFontSizeToFit numberOfLines={1}>
             {code}
           </Text>
@@ -115,7 +119,7 @@ export function LobbyView({
   const playersCard = (
     <View style={styles.card}>
       <Text style={[theme.typography.bodyMd, styles.cardTitle]}>
-        Players {competitors.length}/{MAX_PLAYERS}
+        {t('lobby.players', { count: competitors.length, max: MAX_PLAYERS })}
       </Text>
 
       {players.map((player, index) => (
@@ -129,7 +133,7 @@ export function LobbyView({
                 <TouchableOpacity
                   onPress={() => kickPlayer(code, player.id)}
                   style={styles.kickButton}
-                  accessibilityLabel={`Remove ${player.name}`}
+                  accessibilityLabel={t('lobby.removePlayer', { name: player.name })}
                 >
                   <Text style={styles.kickText}>✕</Text>
                 </TouchableOpacity>
@@ -147,20 +151,25 @@ export function LobbyView({
     <View style={[styles.card, styles.settingsCard]}>
       <View style={styles.settingsTexts}>
         <Text style={[theme.typography.bodyMd, styles.settingsTitle]}>
-          Settings
+          {t('lobby.settings')}
         </Text>
         <Text style={styles.settingsLine}>
-          {`${settings.stageLength} questions per stage`}
+          {t('lobby.questionsPerStage', { count: settings.stageLength })}
         </Text>
         <Text style={styles.settingsLine}>
           {settings.timeLimit != null
-            ? `Time limit: ${settings.timeLimit} seconds per question`
-            : 'No time limit'}
+            ? t('lobby.timeLimit', { seconds: settings.timeLimit })
+            : t('lobby.noTimeLimit')}
         </Text>
+        {settings.audio !== 'everyone' && (
+          <Text style={styles.settingsLine}>
+            {settings.hostRole === 'gameMaster'
+              ? t('lobby.hostGameMaster')
+              : t('lobby.hostPlays')}
+          </Text>
+        )}
         <Text style={styles.settingsLine}>
-          {settings.hostRole === 'gameMaster'
-            ? 'Host: game master (does not answer)'
-            : 'Host: plays too'}
+          {t(settings.audio === 'everyone' ? 'lobby.audioEveryone' : 'lobby.audioHost')}
         </Text>
       </View>
       {isHost && (
@@ -168,7 +177,7 @@ export function LobbyView({
           variant="solid"
           tone="rouge"
           size="sm"
-          title="Edit"
+          title={t('common.edit')}
           onPress={onEditSettings}
           style={styles.editButton}
         />
@@ -182,7 +191,7 @@ export function LobbyView({
       {isHost ? (
         <>
           <Button
-            title="Start game"
+            title={t('lobby.startGame')}
             variant="solid"
             tone="green"
             size="lg"
@@ -191,16 +200,16 @@ export function LobbyView({
           />
           {!canStart && (
             <Text style={styles.hintText}>
-              Waiting for at least {MIN_PLAYERS} players…
+              {t('lobby.waitingMin', { count: MIN_PLAYERS })}
             </Text>
           )}
           {canStart && connectedCount < players.length && (
-            <Text style={styles.hintText}>Some players are offline.</Text>
+            <Text style={styles.hintText}>{t('lobby.someOffline')}</Text>
           )}
         </>
       ) : (
         <Text style={[theme.typography.headingSm, styles.waitingText]}>
-          Waiting for the host to start the game…
+          {t('lobby.waitingStart')}
         </Text>
       )}
     </View>
@@ -208,7 +217,7 @@ export function LobbyView({
 
   const leaveButton = (
     <View style={styles.leaveButtonWrapper}>
-      <Button variant="light" tone="rouge" size="sm" title="Leave" onPress={onLeave} />
+      <Button variant="light" tone="rouge" size="sm" title={t('common.leave')} onPress={onLeave} />
     </View>
   );
 

@@ -9,11 +9,13 @@ import { router } from 'expo-router';
 import GameSettingsScreen from '@/src/screens/GameSettingsScreen';
 import { usePlayers } from '@/src/context/PlayersContext';
 import { resetAllResults } from '@/src/data/roundResultsStore';
+import { useT } from '@/src/i18n';
 
 const GameSettingsScreenAny = GameSettingsScreen as any;
 
 export default function GameSettingsRoute() {
   const { settings, setSettings, mode } = usePlayers() as any;
+  const t = useT();
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -21,7 +23,7 @@ export default function GameSettingsRoute() {
         settings={settings}
         // One device : pas de limite de temps (réponses à tour de rôle)
         showTimeLimit={mode === 'single'}
-        confirmLabel="Choose a stage"
+        confirmLabel={t('settings.chooseStage')}
         onBack={() => {
           if (router.canGoBack()) router.back();
           else router.replace('/game-type');
