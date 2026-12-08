@@ -39,7 +39,7 @@ N°    Sample (mp3)     Correction (mp3)     Morceau d'origine                  
 0023  0023_sample.mp3  0023_correction.mp3  Carlton Williams - Prison Song (1978)                                     Future – Mask Off (2017)                                                 rap             2010s     1      sample
 0024  0024_sample.mp3  0024_correction.mp3  Labi Siffre - I Got The… (1975)                                           Eminem – My Name Is… (1999)                                              rap             1990s     1      sample
 0025  0025_sample.mp3  0025_correction.mp3  Rick James - Super Freak (1981)                                           MC Hammer – Can't Touch This (1990)                                      rap             1990s     1      sample         Nicki Minaj – Super Freaky Girl (2022)
-0026  0026_sample.mp3  —                    George Duke - I Love You More (1979)                                      Daft Punk – Digital Love (2001)                                          house           2000s     2      sample
+0026  0026_sample.mp3  0026_correction.mp3  George Duke - I Love You More (1979)                                      Daft Punk – Digital Love (2001)                                          house           2000s     2      sample
 0027  0027_sample.mp3  —                    Breakwater - Release the Beast (1980)                                     Daft Punk – Robot Rock (2005)                                            house, edm      2000s     2      sample
 0028  0028_sample.mp3  —                    Carol Williams - Love Is You (1976)                                       Spiller ft. Sophie Ellis-Bextor – Groovejet (If This Ain't Love) (2000)  house           2000s     2      sample
 0029  0029_sample.mp3  —                    Robin S - Show Me Love (1992)                                             Beyoncé – Break My Soul (2022)                                           house, pop      2020s     2      interpolation
@@ -61,5 +61,9 @@ N°    Sample (mp3)     Correction (mp3)     Morceau d'origine                  
 0045  0045_sample.mp3  —                    Queen & David Bowie - Under Pressure (1981)                               Vanilla Ice – Ice Ice Baby (1990)                                        rap             1990s     1      sample
 0046  0046_sample.mp3  —                    Stevie Wonder - Pastime Paradise (1976)                                   Coolio ft. L.V. – Gangsta's Paradise (1995)                              rap             1990s     1      sample
 0047  0047_sample.mp3  —                    The Police - Every Breath You Take (1983)                                 Puff Daddy & Faith Evans ft. 112 – I'll Be Missing You (1997)            rap, rnb        1990s     1      sample
+0048  0048_sample.mp3  0048_correction.mp3  Sister Sledge - Il Macquillage Lady (1982)                                Daft Punk – Aerodynamic (2001)                                           house           2000s     2      sample
+0049  0049_sample.mp3  0049_correction.mp3  Eddie Johns - More Spell on You (1979)                                    Daft Punk – One More Time (2000)                                         house           2000s     1      sample
+0050  0050_sample.m4a  0050_correction.mp3  Nine Inch Nails - 34 Ghosts IV (2008)                                     Lil Nas X – Old Town Road (2018)                                         rap, pop        2010s     1      sample
+0051  0051_sample.mp3  0051_correction.m4a  Dido - Thank You (1998)                                                   Eminem ft. Dido – Stan (2000)                                            rap             2000s     1      sample
 
-47 questions
+51 questions
