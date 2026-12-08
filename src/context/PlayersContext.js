@@ -11,7 +11,7 @@ import React, {
 import { DEFAULT_SETTINGS } from '../config/gameConfig';
 import { AVATARS } from '../data/avatars';
 import { t } from '../i18n';
-import { loadProfile } from '../online/localProfile';
+import { loadProfile, saveProfile } from '../online/localProfile';
 
 const PlayersContext = createContext(null);
 
@@ -48,8 +48,7 @@ function createInitialPlayers() {
 
 // Joueur unique du mode solo : on reprend le dernier pseudo / avatar
 // utilisé sur cet appareil.
-function createSoloPlayer() {
-  const profile = loadProfile();
+function createSoloPlayer(profile = loadProfile()) {
   return {
     id: 'solo',
     name: profile.name.trim() || t('players.soloName'),
@@ -62,6 +61,7 @@ function createSoloPlayer() {
  *  - mode : 'single' (un joueur) | 'oneDevice' (plusieurs, à tour de rôle)
  *  - players : joueurs de la partie (en solo, le joueur unique)
  *  - setPlayers : modifie la liste du mode One device
+ *  - setSoloProfile({ name, avatarId }) : pseudo / avatar du joueur solo
  *  - settings : réglages de la partie (voir gameConfig)
  */
 export function PlayersProvider({ children }) {
@@ -77,6 +77,13 @@ export function PlayersProvider({ children }) {
   }, []);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
 
+  // Pseudo / avatar choisis pour le solo : mémorisés sur l'appareil
+  // (partagés avec le mode en ligne)
+  const setSoloProfile = useCallback((profile) => {
+    saveProfile(profile);
+    setSoloPlayer(createSoloPlayer(profile));
+  }, []);
+
   // Pour générer des IDs uniques pour les nouveaux joueurs
   const nextPlayerIdRef = useRef(3);
 
@@ -89,6 +96,7 @@ export function PlayersProvider({ children }) {
       value={{
         players,
         setPlayers,
+        setSoloProfile,
         nextPlayerIdRef,
         mode,
         setMode,

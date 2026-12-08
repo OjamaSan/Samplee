@@ -13,7 +13,11 @@ import { Animated, Easing } from 'react-native';
  * source null → aucun son chargé (ex. joueur en ligne qui n'est pas l'hôte).
  */
 export function useSamplePlayer(source) {
-  const audio = useAudioPlayer(source ?? null);
+  // keepAudioSessionActive : sur iOS, expo-audio coupe la session audio
+  // ~100 ms après une pause ; un son relancé juste après (écran suivant,
+  // « réécouter »…) resterait muet. Session libérée quand le lecteur
+  // disparaît (écran quitté).
+  const audio = useAudioPlayer(source ?? null, { keepAudioSessionActive: true });
   const status = useAudioPlayerStatus(audio);
 
   const play = useCallback(() => {

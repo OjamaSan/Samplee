@@ -9,6 +9,10 @@
 //    programmés sur l'horloge audio au moment de l'appui. Le son reste calé
 //    sur l'animation, sans dérive.
 //  - Natif : un lecteur expo-audio par fichier, lancé par minuterie.
+//    keepAudioSessionActive : sur iOS, expo-audio coupe la session audio
+//    ~100 ms après la fin ou la pause d'un lecteur. Une réplique qui
+//    démarre dans ce laps de temps (GAP entre répliques) serait muette.
+//    La session reste donc active tant que les lecteurs existent.
 
 import { createAudioPlayer } from 'expo-audio';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -113,7 +117,9 @@ function useNativeSequence(sources) {
 
   useEffect(() => {
     if (!sources) return undefined;
-    const created = sources.map((source) => createAudioPlayer(source));
+    const created = sources.map((source) =>
+      createAudioPlayer(source, { keepAudioSessionActive: true })
+    );
     setPlayers(created);
     return () => {
       created.forEach((player) => {

@@ -1,9 +1,11 @@
 // src/components/AvatarPicker.js
 
 // Grille d'avatars : les colonnes se partagent toute la largeur disponible
-// (les avatars grandissent ou rétrécissent avec l'écran).
+// (les avatars grandissent ou rétrécissent avec l'écran). Sur un écran
+// étroit (mobile), on passe à moins de colonnes pour garder des avatars
+// assez grands.
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Image,
@@ -20,11 +22,17 @@ export function AvatarPicker({
   // Avatars déjà choisis par d'autres joueurs : affichés en transparence
   // (toujours sélectionnables, c'est juste une indication).
   dimmedIds = [],
+  // Nombre de colonnes maximal (écran large)
   columns = 6,
 }) {
-  const cellWidth = `${100 / columns}%`;
+  const [width, setWidth] = useState(0);
+  const cols = pickColumns(width, columns);
+  const cellWidth = `${100 / cols}%`;
   return (
-    <View style={styles.grid}>
+    <View
+      style={styles.grid}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+    >
       {avatars.map((avatar) => {
         const isSelected = avatar.id === selectedId;
         const isDimmed = !isSelected && dimmedIds.includes(avatar.id);
@@ -55,6 +63,17 @@ export function AvatarPicker({
 }
 
 const GAP = 10;
+// Taille minimale d'une case (avatar + espacement), en px
+const MIN_CELL = 64;
+
+// Plus grand nombre de colonnes (≤ max) qui garde des cases d'au moins
+// MIN_CELL px. On privilégie les diviseurs de 12 (6, 4, 3) pour des
+// rangées complètes avec la liste d'avatars actuelle.
+function pickColumns(width, max) {
+  if (!width) return max;
+  const candidates = [max, 4, 3].filter((c) => c <= max);
+  return candidates.find((c) => width / c >= MIN_CELL) ?? candidates[candidates.length - 1];
+}
 
 const styles = StyleSheet.create({
   // Les marges négatives compensent l'espacement des cases sur les bords

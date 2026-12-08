@@ -1,6 +1,7 @@
 // src/screens/GameSettingsScreen.js
 //
 // Réglages de la partie, choisis par l'hôte avant de commencer :
+//  - pseudo et avatar (solo)
 //  - nombre de questions par stage
 //  - limite de temps pour répondre (facultative, en secondes)
 //  - rôle de l'hôte (parties en ligne) : joueur ou maître du jeu
@@ -18,6 +19,7 @@ import {
   View,
 } from 'react-native';
 import { Button } from '../components/Button';
+import { ProfileForm } from '../components/ProfileForm';
 import { ScreenContainer } from '../components/ScreenContainer';
 import {
   clampTimeLimit,
@@ -40,13 +42,16 @@ const HOST_ROLE_OPTIONS = ['player', 'gameMaster'];
  *  - showHostRole : affiche le choix du rôle de l'hôte (parties en ligne)
  *  - showTimeLimit : affiche la limite de temps (pas en One device : les
  *    joueurs répondent à tour de rôle, le dernier aurait moins de temps)
+ *  - profile : { name, avatarId } de départ ; s'il est fourni (solo), le
+ *    joueur choisit son pseudo et son avatar en haut de l'écran
  *  - confirmLabel : libellé du bouton principal
- *  - onConfirm(settings) : réglages validés
+ *  - onConfirm(settings, profile) : réglages validés
  *  - onBack()
  *  - busy, error : envoi en cours / message d'erreur (parties en ligne)
  */
 export function GameSettingsScreen({
   settings: initialSettings,
+  profile: initialProfile = null,
   showHostRole = false,
   showTimeLimit = true,
   confirmLabel,
@@ -63,6 +68,7 @@ export function GameSettingsScreen({
   );
   const [hostRole, setHostRole] = useState(initial.hostRole);
   const [stageLength, setStageLength] = useState(initial.stageLength);
+  const [profile, setProfile] = useState(initialProfile);
 
   const seconds = Number(secondsText);
   const secondsValid =
@@ -84,7 +90,8 @@ export function GameSettingsScreen({
         timeLimit: showTimeLimit && timeLimitOn ? clampTimeLimit(secondsText) : null,
         stageLength,
         hostRole,
-      })
+      }),
+      profile
     );
   };
 
@@ -109,6 +116,13 @@ export function GameSettingsScreen({
       <Text style={[theme.typography.headingLg, styles.title]}>
         {t('settings.title')}
       </Text>
+
+      {/* Pseudo et avatar (solo) */}
+      {profile && (
+        <View style={styles.profileWrapper}>
+          <ProfileForm profile={profile} onChange={setProfile} />
+        </View>
+      )}
 
       {/* Durée du stage (réglage masqué pour l'instant, voir gameConfig) */}
       {SHOW_STAGE_LENGTH_SETTING && (
@@ -281,6 +295,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.rouge[100],
     borderRadius: 16,
     padding: 16,
+    marginBottom: 16,
+  },
+  profileWrapper: {
     marginBottom: 16,
   },
   cardTitle: {
