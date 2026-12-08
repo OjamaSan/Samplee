@@ -185,7 +185,7 @@ export function StageCard({ stage, stageLength }) {
         {/* Pochette */}
         <View style={styles.sleeve}>
           {isMix ? (
-            <MixSleeve avatarIds={stage.avatarIds} />
+            <MixSleeve avatarIds={stage.avatarIds} shadowColor={palette[900]} />
           ) : (
             <>
             {layout ? (
@@ -364,7 +364,7 @@ function getMixStripeFamilies() {
   ];
 }
 
-function MixSleeve({ avatarIds = [] }) {
+function MixSleeve({ avatarIds = [], shadowColor }) {
   const families = getMixStripeFamilies();
   const avatars = avatarIds.map(getAvatarSource).filter(Boolean);
 
@@ -381,19 +381,23 @@ function MixSleeve({ avatarIds = [] }) {
           );
         })}
       </View>
+      {/* Même ombre nette que les vignettes des autres stages, portée
+          par un conteneur (sur une Image, elle n'est pas rendue partout) */}
       {avatars.slice(0, MIX_COLLAGE.length).map((source, i) => (
-        <Image
+        <View
           key={i}
-          source={source}
           style={[
-            styles.mixAvatar,
+            styles.mixAvatarShadow,
             {
               left: MIX_COLLAGE[i].left,
               top: MIX_COLLAGE[i].top,
               transform: [{ rotate: MIX_COLLAGE[i].rotate }],
+              boxShadow: `0px 4px 0px ${shadowColor}`,
             },
           ]}
-        />
+        >
+          <Image source={source} style={styles.mixAvatar} />
+        </View>
       ))}
     </>
   );
@@ -470,14 +474,18 @@ const styles = StyleSheet.create({
     width: MIX_STRIPE_WIDTH,
     height: '100%',
   },
-  mixAvatar: {
+  mixAvatarShadow: {
     position: 'absolute',
     width: 76,
     height: 76,
     borderRadius: 14,
+  },
+  mixAvatar: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 14,
     borderWidth: 3,
     borderColor: theme.colors.rouge[100],
-    boxShadow: '0px 4px 10px rgba(0, 0, 0, 0.25)',
   },
   titleRow: {
     position: 'absolute',
