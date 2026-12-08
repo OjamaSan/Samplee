@@ -602,9 +602,11 @@ export const QUESTIONS_0001_0100 = [
     },
     answerTitle: 'Daft Punk – Digital Love (2001)',
     answerCoverSource: require('../../../assets/images/covers/0026_answer.jpg'),
-    // Audio de correction pas encore fait : réponse révélée d'emblée
-    correctionAudioSource: null,
-    correctionSteps: [],
+    correctionAudioSource: require('../../../assets/audio/0026_correction.mp3'),
+    correctionSteps: [
+      { at: 5, text: 'filter' },
+      { at: 13, reveal: true },
+    ],
   },
   {
     id: 'daft-punk-robot-rock',
@@ -1028,5 +1030,103 @@ export const QUESTIONS_0001_0100 = [
     // Audio de correction pas encore fait : réponse révélée d'emblée
     correctionAudioSource: null,
     correctionSteps: [],
+  },
+  {
+    id: 'daft-punk-aerodynamic',
+    ref: '0048',
+    genre: 'house',
+    decade: '2000s',
+    difficulty: 2,
+    borrowType: 'sample',
+    title: 'Sister Sledge - Il Macquillage Lady (1982)',
+    coverSource: require('../../../assets/images/covers/0048_sample.jpg'),
+    audioSource: require('../../../assets/audio/0048_sample.mp3'),
+    correctAnswer: {
+      artist: 'Daft Punk',
+      song: 'Aerodynamic',
+    },
+    answerTitle: 'Daft Punk – Aerodynamic (2001)',
+    answerCoverSource: require('../../../assets/images/covers/0048_answer.jpg'),
+    correctionAudioSource: require('../../../assets/audio/0048_correction.mp3'),
+    correctionSteps: [
+      { at: 4, text: 'filter / looped' },
+      { at: 12, reveal: true },
+    ],
+  },
+  {
+    id: 'daft-punk-one-more-time',
+    ref: '0049',
+    genre: 'house',
+    decade: '2000s',
+    difficulty: 1,
+    borrowType: 'sample',
+    title: 'Eddie Johns - More Spell on You (1979)',
+    coverSource: require('../../../assets/images/covers/0049_sample.jpg'),
+    audioSource: require('../../../assets/audio/0049_sample.mp3'),
+    correctAnswer: {
+      artist: 'Daft Punk',
+      song: 'One More Time',
+    },
+    answerTitle: 'Daft Punk – One More Time (2000)',
+    answerCoverSource: require('../../../assets/images/covers/0049_answer.jpg'),
+    correctionAudioSource: require('../../../assets/audio/0049_correction.mp3'),
+    // Tunebat : More Spell On You do mineur 132 BPM, One More Time ré majeur
+    // 123 BPM (do mineur = mi♭ majeur → ré majeur : un demi-ton plus bas)
+    correctionSteps: [
+      { at: 2, text: 'bpm -9' },
+      { at: 4, text: 'bpm -9 / pitch -1' },
+      { at: 6, text: 'bpm -9 / pitch -1 / filter' },
+      { at: 8, text: 'bpm -9 / pitch -1 / filter / looped' },
+      { at: 11, reveal: true },
+    ],
+  },
+  {
+    id: 'lil-nas-x-old-town-road',
+    ref: '0050',
+    genre: ['rap', 'pop'],
+    decade: '2010s',
+    difficulty: 1,
+    borrowType: 'sample',
+    title: 'Nine Inch Nails - 34 Ghosts IV (2008)',
+    coverSource: require('../../../assets/images/covers/0050_sample.jpg'),
+    // Extrait rogné des 5 premières secondes, fondu d'entrée d'1 s
+    // (original dans assets/audio/_originals)
+    audioSource: require('../../../assets/audio/0050_sample.m4a'),
+    correctAnswer: {
+      artist: 'Lil Nas X',
+      song: 'Old Town Road',
+    },
+    answerTitle: 'Lil Nas X – Old Town Road (2018)',
+    answerCoverSource: require('../../../assets/images/covers/0050_answer.jpg'),
+    correctionAudioSource: require('../../../assets/audio/0050_correction.mp3'),
+    // Tunebat : 34 Ghosts IV la majeur, Old Town Road do♯ majeur
+    correctionSteps: [
+      { at: 3, text: 'pitch +4' },
+      { at: 23, reveal: true },
+    ],
+  },
+  {
+    id: 'eminem-stan',
+    ref: '0051',
+    genre: 'rap',
+    decade: '2000s',
+    difficulty: 1,
+    borrowType: 'sample',
+    title: 'Dido - Thank You (1998)',
+    coverSource: require('../../../assets/images/covers/0051_sample.jpg'),
+    audioSource: require('../../../assets/audio/0051_sample.mp3'),
+    correctAnswer: {
+      artist: 'Eminem ft. Dido',
+      song: 'Stan',
+    },
+    answerTitle: 'Eminem ft. Dido – Stan (2000)',
+    answerCoverSource: require('../../../assets/images/covers/0051_answer.jpg'),
+    // Correction rognée des 20 premières secondes, fondu d'entrée d'1 s
+    // (original dans assets/audio/_originals)
+    correctionAudioSource: require('../../../assets/audio/0051_correction.m4a'),
+    correctionSteps: [
+      { at: 16, text: 'filter' },
+      { at: 18, reveal: true },
+    ],
   },
 ];

@@ -53,9 +53,36 @@ export function getWinnersTitle(winners, what) {
   return t('ranking.tie', { count: winners.length });
 }
 
-/** Titre de fin en solo : "You scored 7 points !" */
-export function formatSoloScore(total) {
-  return t('ranking.soloScore', { count: total });
+/**
+ * Verdicts du solo, du meilleur au moins bon : le premier dont le seuil
+ * (part des points max) est atteint. Texte : ranking.verdicts.<key>.
+ */
+export const SOLO_VERDICTS = [
+  { min: 1, emoji: '🏆', key: 'perfect' },
+  { min: 0.8, emoji: '🔥', key: 'excellent' },
+  { min: 0.6, emoji: '😎', key: 'good' },
+  { min: 0.4, emoji: '🙂', key: 'fair' },
+  { min: 0.2, emoji: '😅', key: 'meh' },
+  { min: 0, emoji: '🙈', key: 'bad' },
+];
+
+/**
+ * Verdict d'une partie solo : { emoji, text, good }. good : assez bien
+ * joué pour mériter les confettis.
+ */
+export function getSoloVerdict(total, max) {
+  const ratio = max > 0 ? total / max : 0;
+  const verdict = SOLO_VERDICTS.find((v) => ratio >= v.min) ?? SOLO_VERDICTS[SOLO_VERDICTS.length - 1];
+  return {
+    emoji: verdict.emoji,
+    text: t(`ranking.verdicts.${verdict.key}`),
+    good: ratio >= 0.6,
+  };
+}
+
+/** Note en solo : "Ta note : 8/10" */
+export function formatSoloScore(total, max) {
+  return t('ranking.soloScore', { score: total, max });
 }
 
 /**
