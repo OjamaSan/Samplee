@@ -22,6 +22,7 @@ import { getStageTheme } from '../theme/stageTheme';
 import { theme } from '../theme/theme';
 import {
   formatSoloScore,
+  getSoloVerdict,
   getWinners,
   getWinnersTitle,
   rankPlayers,
@@ -80,10 +81,12 @@ export function StageScoreScreen({
 
   // Classement avec égalités (1, 1, 2…) : plusieurs gagnants possibles
   const orderedPlayersWithTotal = rankPlayers(players, scores);
-  const winnersTitle =
-    players.length === 1
-      ? formatSoloScore(orderedPlayersWithTotal[0]?.total ?? 0)
-      : getWinnersTitle(getWinners(orderedPlayersWithTotal), t('ranking.thisStage'));
+  const isSolo = players.length === 1;
+  const soloTotal = orderedPlayersWithTotal[0]?.total ?? 0;
+  const soloVerdict = isSolo ? getSoloVerdict(soloTotal, maxScore) : null;
+  const winnersTitle = isSolo
+    ? `${formatSoloScore(soloTotal, maxScore)} ${soloVerdict.emoji}`
+    : getWinnersTitle(getWinners(orderedPlayersWithTotal), t('ranking.thisStage'));
 
   if (!stage) {
     return (
@@ -129,6 +132,7 @@ export function StageScoreScreen({
               text: stageTheme.cardText,
               separator: stageTheme.palette[200],
             }}
+            solo={isSolo}
             onFinished={() => setRevealed(true)}
           />
         </View>
@@ -187,7 +191,8 @@ export function StageScoreScreen({
         )}
       </ScreenContainer>
 
-      <Confetti run={revealed} />
+      {/* Solo : confettis seulement si la manche est réussie */}
+      <Confetti run={revealed && (!isSolo || soloVerdict.good)} />
     </View>
   );
 }

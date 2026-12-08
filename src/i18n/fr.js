@@ -343,8 +343,15 @@ export const fr = {
     and: ' et ',
     theGame: 'la partie',
     thisStage: 'cette manche',
-    soloScore_one: 'Tu as marqué {count} point !',
-    soloScore_other: 'Tu as marqué {count} points !',
+    soloScore: 'Ta note : {score}/{max}',
+    verdicts: {
+      perfect: 'Sans faute !',
+      excellent: 'Excellent !',
+      good: 'Bien joué !',
+      fair: 'Pas mal !',
+      meh: 'Peut mieux faire…',
+      bad: 'Aïe… Retente ta chance !',
+    },
   },
 
   gameEnd: {

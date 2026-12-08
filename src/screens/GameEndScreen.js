@@ -21,6 +21,7 @@ import {
   getPodiumSlots,
   getWinners,
   formatSoloScore,
+  getSoloVerdict,
   getWinnersTitle,
   rankPlayers,
 } from '../lib/ranking';
@@ -57,11 +58,14 @@ export function GameEndScreen({
   // Classement avec égalités (1, 1, 2…) et podium correspondant
   const orderedPlayersWithRank = rankPlayers(players, scores);
   const podiumSlots = getPodiumSlots(orderedPlayersWithRank);
-  // En solo, pas de gagnant : on annonce simplement le score
-  const titleLabel =
-    players.length === 1
-      ? formatSoloScore(orderedPlayersWithRank[0]?.total ?? 0)
-      : getWinnersTitle(getWinners(orderedPlayersWithRank), t('ranking.theGame')) ??
+  // En solo, pas de gagnant ni de podium : une note sur le max et un
+  // verdict (emoji + petite phrase)
+  const isSolo = players.length === 1;
+  const soloTotal = orderedPlayersWithRank[0]?.total ?? 0;
+  const soloVerdict = isSolo ? getSoloVerdict(soloTotal, maxScore) : null;
+  const titleLabel = isSolo
+    ? formatSoloScore(soloTotal, maxScore)
+    : getWinnersTitle(getWinners(orderedPlayersWithRank), t('ranking.theGame')) ??
         t('gameEnd.results');
 
   // Le podium sort du sol une fois les jauges remplies
@@ -79,9 +83,13 @@ export function GameEndScreen({
   return (
     <View style={styles.root}>
       <ScreenContainer scroll style={styles.container} contentStyle={styles.content}>
-        {/* Podium (gère les égalités) */}
+        {/* Podium (gère les égalités) ; en solo, le verdict */}
         <View style={styles.podiumCard}>
-          <Podium slots={podiumSlots} width={PODIUM_WIDTH} reveal={podiumReveal} />
+          {isSolo ? (
+            <SoloVerdict verdict={soloVerdict} reveal={podiumReveal} />
+          ) : (
+            <Podium slots={podiumSlots} width={PODIUM_WIDTH} reveal={podiumReveal} />
+          )}
           {/* En attendant le podium : un trophée discret */}
           <Animated.Text
             style={[
@@ -123,6 +131,7 @@ export function GameEndScreen({
               text: theme.colors.rouge[700],
               separator: theme.colors.rouge[200],
             }}
+            solo={isSolo}
             onFinished={() => setRevealed(true)}
           />
         </View>
@@ -151,12 +160,59 @@ export function GameEndScreen({
         </View>
       </ScreenContainer>
 
-      <Confetti run={revealed} />
+      {/* Solo : confettis seulement si la partie est réussie */}
+      <Confetti run={revealed && (!isSolo || soloVerdict.good)} />
     </View>
   );
 }
 
 export default GameEndScreen;
+
+// Solo : grand emoji qui surgit avec un rebond, et sa petite phrase
+function SoloVerdict({ verdict, reveal }) {
+  return (
+    <View style={styles.verdict}>
+      <Animated.Text
+        style={[
+          styles.verdictEmoji,
+          {
+            opacity: reveal.interpolate({
+              inputRange: [0, 0.15],
+              outputRange: [0, 1],
+              extrapolate: 'clamp',
+            }),
+            transform: [
+              {
+                scale: reveal.interpolate({
+                  inputRange: [0, 0.3, 0.45, 0.6],
+                  outputRange: [0.3, 1.2, 0.95, 1],
+                  extrapolate: 'clamp',
+                }),
+              },
+            ],
+          },
+        ]}
+      >
+        {verdict.emoji}
+      </Animated.Text>
+      <Animated.Text
+        style={[
+          theme.typography.headingSm,
+          styles.verdictText,
+          {
+            opacity: reveal.interpolate({
+              inputRange: [0.4, 0.7],
+              outputRange: [0, 1],
+              extrapolate: 'clamp',
+            }),
+          },
+        ]}
+      >
+        {verdict.text}
+      </Animated.Text>
+    </View>
+  );
+}
 
 // Score max possible sur toutes les manches de la partie locale
 function computeLocalMaxScore() {
@@ -207,6 +263,20 @@ const styles = StyleSheet.create({
     width: PODIUM_CARD_WIDTH,
     alignSelf: 'center',
     overflow: 'hidden',
+  },
+  verdict: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+    gap: 8,
+  },
+  verdictEmoji: {
+    fontSize: 88,
+    lineHeight: 104,
+  },
+  verdictText: {
+    color: theme.colors.rouge[700],
+    textAlign: 'center',
   },
   trophy: {
     position: 'absolute',

@@ -341,8 +341,15 @@ export const en = {
     and: ' and ',
     theGame: 'the game',
     thisStage: 'this stage',
-    soloScore_one: 'You scored {count} point !',
-    soloScore_other: 'You scored {count} points !',
+    soloScore: 'Your score: {score}/{max}',
+    verdicts: {
+      perfect: 'Flawless!',
+      excellent: 'Excellent!',
+      good: 'Well played!',
+      fair: 'Not bad!',
+      meh: 'Room for improvement…',
+      bad: 'Ouch… Give it another go!',
+    },
   },
 
   gameEnd: {

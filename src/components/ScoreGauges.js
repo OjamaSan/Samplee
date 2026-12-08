@@ -31,10 +31,20 @@ function getAvatarSource(avatarId) {
  *  - colors : { bar, track, text, separator }
  *  - onFinished() : animation terminée
  *  - startDelay? : attente avant de commencer (ms)
+ *  - solo? : un seul joueur : score affiché en note (« 8/10 »), sans
+ *    rang ni couronne
  * Les joueurs et scores sont figés au premier affichage : en ligne, la
  * salle peut changer pendant l'animation (présence…).
  */
-export function ScoreGauges({ players, scores, maxScore, colors, onFinished, startDelay = 500 }) {
+export function ScoreGauges({
+  players,
+  scores,
+  maxScore,
+  colors,
+  onFinished,
+  startDelay = 500,
+  solo = false,
+}) {
   const [data] = useState(() => {
     const ranked = rankPlayers(players, scores);
     const rows = players.map((p, start) => {
@@ -124,7 +134,7 @@ export function ScoreGauges({ players, scores, maxScore, colors, onFinished, sta
         const avatarSource = getAvatarSource(row.avatarId);
         const shown = phase === 'filling' ? Math.min(count, row.total) : row.total;
         const filled = shown >= row.total && (row.total > 0 || phase !== 'filling');
-        const isWinner = done && row.rank === 1 && row.total > 0;
+        const isWinner = !solo && done && row.rank === 1 && row.total > 0;
         const barWidth = fill.interpolate({
           inputRange: [0, Math.max(row.total, 0.001)],
           outputRange: [0, (trackWidth * row.total) / scale],
@@ -140,9 +150,11 @@ export function ScoreGauges({ players, scores, maxScore, colors, onFinished, sta
               row.isConnected === false && styles.offline,
             ]}
           >
-            <Text style={[styles.rank, { color: colors.text, opacity: done ? 1 : 0 }]}>
-              {row.rank}
-            </Text>
+            {!solo && (
+              <Text style={[styles.rank, { color: colors.text, opacity: done ? 1 : 0 }]}>
+                {row.rank}
+              </Text>
+            )}
             {avatarSource ? (
               <Image source={avatarSource} style={styles.avatar} />
             ) : (
@@ -178,9 +190,11 @@ export function ScoreGauges({ players, scores, maxScore, colors, onFinished, sta
                 styles.score,
                 { color: colors.text },
                 filled && styles.scoreFilled,
+                solo && styles.scoreWithMax,
               ]}
             >
               {shown}
+              {solo && <Text style={styles.scoreMax}>/{maxScore}</Text>}
             </Text>
             {(phase === 'filling' ? row.start : row.end) < rows.length - 1 && (
               <View style={[styles.separator, { backgroundColor: colors.separator }]} />
@@ -247,6 +261,13 @@ const styles = StyleSheet.create({
   },
   scoreFilled: {
     opacity: 1,
+  },
+  scoreWithMax: {
+    width: undefined,
+    minWidth: 48,
+  },
+  scoreMax: {
+    ...theme.typography.bodyMd,
   },
   // Séparateur dessiné sous chaque ligne (les lignes bougent)
   separator: {
